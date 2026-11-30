@@ -6,6 +6,7 @@ const ASSETS = [
   './index.html',
   './auth.html',
   './verify.html',
+  './code.html',
   './editor.html',
   './publish.html',
   './settings.html',

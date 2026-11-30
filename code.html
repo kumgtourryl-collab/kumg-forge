@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0A0A0A">
+<title>Code — KUMG Forge</title>
+<script>
+(function(){
+  var t = localStorage.getItem('kumg_theme');
+  if (t === 'light') document.documentElement.setAttribute('data-theme','light');
+  var l = localStorage.getItem('kumg_lang') || 'en';
+  document.documentElement.setAttribute('lang', l);
+})();
+</script>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="KUMG">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  :root{
+    --ed-bg:#0A0A0A; --bar-bg:#0D1210; --gut:#6B7D75;
+    --kw:#C792EA; --str:#8FD694; --num:#F2A65A; --com:#6D7B8A; --fn:#6CB2FF; --type:#5FD0D6; --meta:#F08FB4; --cell:#4FE39B;
+    --warn:#E5A93D; --fs:16px;
+  }
+  [data-theme="light"]{
+    --ed-bg:#FFFFFF; --bar-bg:#EEF3EF; --gut:#8A9890;
+    --kw:#8F3FB7; --str:#17744A; --num:#B0530A; --com:#74818F; --fn:#1D5FD1; --type:#0B7487; --meta:#B03468; --cell:#148A56;
+    --warn:#8F5F00;
+  }
+  html,body{height:100%}
+  body.code-page{display:block;min-height:0;overflow:hidden;overscroll-behavior:none}
+  #app{position:fixed;top:0;left:0;right:0;height:100dvh;display:flex;flex-direction:column;background:var(--black)}
+
+  .top{display:flex;align-items:center;gap:8px;flex:none;
+    padding:calc(10px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px));
+    background:var(--ed-bg);border-bottom:1px solid var(--line)}
+  .top .home-btn{width:38px;height:38px;border-radius:10px;flex:none;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;color:var(--mint);text-decoration:none;padding:0}
+  .top .home-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .top input#nameInput{flex:1;min-width:0;width:auto;background:transparent;border:0;border-radius:8px;font-size:15px;font-weight:700;padding:6px 6px;color:var(--mint)}
+  .top input#nameInput:focus{outline:none;background:var(--card)}
+  .run-btn{flex:none;height:38px;padding:0 14px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:800}
+  .run-btn.stop{background:var(--danger);color:#fff}
+  .run-btn svg{width:13px;height:13px;fill:currentColor}
+  .run-btn svg[hidden]{display:none}
+  .top .icon-btn svg{width:18px;height:18px}
+
+  .subbar{display:flex;align-items:center;gap:10px;flex:none;
+    padding:6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
+    background:var(--bar-bg);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .subbar select{width:auto;max-width:150px;height:32px;margin:0;padding:0 10px;font-size:13px;font-weight:700;border-radius:8px}
+  .subbar .sp{flex:1}
+  .subbar span{white-space:nowrap}
+  .save-status.saved{color:var(--green)}
+  .save-status.dirty{color:var(--warn)}
+  .save-status.error{color:var(--danger)}
+  @media(max-width:380px){ #pos{display:none} }
+
+  .ed{flex:1;min-height:0;display:flex;background:var(--ed-bg)}
+  .gut{flex:none;overflow:hidden;padding:12px 10px 60px max(12px, env(safe-area-inset-left, 0px));text-align:right;color:var(--gut);
+    font:400 var(--fs)/1.55 var(--mono);white-space:pre;user-select:none;-webkit-user-select:none;
+    width:calc(var(--digits, 2) * 1ch + 10px + max(12px, env(safe-area-inset-left, 0px)))}
+  .code{position:relative;flex:1;min-width:0}
+  .code pre,.code textarea{position:absolute;inset:0;margin:0;padding:12px calc(max(12px, env(safe-area-inset-right, 0px)) + 40px) 60px 8px;border:0;
+    font:400 var(--fs)/1.55 var(--mono);letter-spacing:0;white-space:pre;tab-size:4;-moz-tab-size:4;overflow-wrap:normal;word-wrap:normal}
+  .code pre{overflow:hidden;pointer-events:none;color:var(--mint);background:transparent}
+  .code textarea{width:100%;height:100%;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--mint);
+    resize:none;outline:none;overflow:auto;border-radius:0;-webkit-appearance:none;appearance:none}
+  .code textarea::selection{background:rgba(31,157,98,.35)}
+  .t-kw{color:var(--kw)} .t-str{color:var(--str)} .t-num{color:var(--num)} .t-com{color:var(--com);font-style:italic}
+  .t-fn{color:var(--fn)} .t-type{color:var(--type)} .t-meta{color:var(--meta)} .t-cell{color:var(--cell);font-weight:600}
+
+  .con{flex:none;height:34%;min-height:130px;display:flex;flex-direction:column;background:var(--bar-bg);border-top:1px solid var(--line)}
+  .con[hidden]{display:none}
+  .con-head{display:flex;align-items:center;gap:8px;
+    padding:6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
+    color:var(--muted);font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.07em}
+  .con-head .sp{flex:1}
+  .mini{height:28px;padding:0 10px;border-radius:7px;background:var(--card);color:var(--mint);border:1px solid var(--line);font-size:12px;font-weight:700}
+  .con-out{flex:1;min-height:0;overflow:auto;
+    padding:0 max(12px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px));
+    font:400 13px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mint)}
+  .l-err{color:var(--danger)} .l-warn{color:var(--warn)} .l-sys{color:var(--muted)}
+
+  .keys{display:none;flex:none;gap:6px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;
+    padding:8px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    background:var(--bar-bg);border-top:1px solid var(--line)}
+  body.kb .keys{padding-bottom:8px}
+  .keys.show{display:flex}
+  .keys::-webkit-scrollbar{display:none}
+  .key{flex:none;min-width:42px;height:40px;padding:0 10px;border-radius:8px;background:var(--ed-bg);color:var(--mint);border:1px solid var(--line);
+    font:700 16px var(--mono);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  .key.wide{font:700 13px var(--font);padding:0 14px}
+  .key.pressed{background:var(--deep);border-color:var(--green)}
+
+  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none;align-items:flex-end;justify-content:center}
+  .sheet-bg.show{display:flex}
+  .sheet{background:var(--card);border-top-left-radius:20px;border-top-right-radius:20px;border-top:1px solid var(--line);width:100%;max-width:560px;max-height:88%;overflow:auto;
+    padding:12px max(12px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px))}
+  .sheet-grip{width:40px;height:4px;border-radius:999px;background:var(--line);margin:0 auto 10px}
+  .sheet h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:8px 8px 6px;font-weight:800}
+  .sheet p.note{margin:0 8px 12px;color:var(--muted);font-size:13.5px;line-height:1.5}
+  .sheet-item{display:flex;align-items:center;gap:12px;width:100%;background:transparent;color:var(--mint);border:0;border-radius:12px;padding:14px 12px;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+  .sheet-item:active{background:var(--deep)}
+  .sheet-item .sub{display:block;font-size:11.5px;font-weight:500;color:var(--muted);margin-top:2px}
+  .sheet-item.primary{background:var(--green);color:#04140C;justify-content:center;margin-top:6px}
+  .sheet-item.primary:active{background:var(--green);opacity:.85}
+  .sheet-icon{width:32px;height:32px;border-radius:9px;background:var(--deep);display:grid;place-items:center;flex:none}
+  .sheet-icon svg{width:17px;height:17px;stroke:#E8F5EE;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .sheet-sep{height:1px;background:var(--line);margin:6px 8px}
+  .size-row{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:15px;font-weight:700}
+  .size-row .lbl{flex:1}
+  .size-row .val{min-width:48px;text-align:center;color:var(--muted);font-size:13px;font-weight:600}
+  .size-row button{width:44px;height:40px;padding:0;border-radius:10px;background:transparent;color:var(--mint);border:1px solid var(--line);font-size:14px;font-weight:800}
+</style>
+</head>
+<body class="code-page">
+
+<div id="app">
+  <header class="top">
+    <a href="index.html" class="home-btn" id="backBtn" title="Home" aria-label="Home">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>
+    </a>
+    <input id="nameInput" type="text" placeholder="Untitled" maxlength="60" aria-label="Project name">
+    <button class="run-btn" id="runBtn" type="button" aria-label="Run code">
+      <svg id="icPlay" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z"/></svg>
+      <svg id="icStop" viewBox="0 0 14 14" aria-hidden="true" hidden><rect x="2.5" y="2.5" width="9" height="9" rx="1"/></svg>
+      <span id="runLabel">Run</span>
+    </button>
+    <button class="icon-btn" id="moreBtn" type="button" title="More" aria-label="More">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+    </button>
+  </header>
+
+  <div class="subbar">
+    <select id="langSel" aria-label="Language"></select>
+    <span class="sp"></span>
+    <span class="save-status" id="saveStatus">Loading…</span>
+    <span id="pos">Ln 1, Col 1</span>
+  </div>
+
+  <main class="ed">
+    <div class="gut" id="gut" aria-hidden="true"></div>
+    <div class="code">
+      <pre id="hl" aria-hidden="true"></pre>
+      <textarea id="ta" aria-label="Code editor" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" wrap="off" data-gramm="false" disabled></textarea>
+    </div>
+  </main>
+
+  <section class="con" id="con" hidden>
+    <div class="con-head">
+      <span class="sp">Output</span>
+      <button class="mini" id="conClear" type="button">Clear</button>
+      <button class="mini" id="conHide" type="button">Hide</button>
+    </div>
+    <div class="con-out" id="conOut" role="log" aria-live="polite"></div>
+  </section>
+
+  <div class="keys" id="keys" aria-label="Symbol keys"></div>
+</div>
+
+<div class="sheet-bg" id="sheetBg">
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<div id="toast"></div>
+<input id="picker" type="file" hidden>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/projects.js"></script>
+<script src="js/analytics.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(s){ return document.querySelector(s); };
+  var ta = $('#ta'), pre = $('#hl'), gut = $('#gut'), nameEl = $('#nameInput'), langSel = $('#langSel');
+  var statusEl = $('#saveStatus'), conEl = $('#con'), outEl = $('#conOut'), keysEl = $('#keys');
+  var sheetBg = $('#sheetBg'), sheetEl = $('#sheet');
+  var UNIT = '    ';
+  var FS_KEY = 'kumg_code_fs', PY_KEY = 'kumg_py_ok';
+
+  function track(name, meta){ try { if (typeof kumgTrack === 'function') kumgTrack(name, meta); } catch(e){} }
+  function toast(msg){
+    var t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+  }
+  function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+  function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+
+  /* ---------- languages ---------- */
+  function words(s){ return s.split(/\s+/).filter(Boolean); }
+  var LANGS = {
+    javascript: { name:'JavaScript', ext:'js', lc:'//', bc:['/*','*/'], q:['"',"'",'`'], cap:true,
+      kw: words('async await break case catch class const continue debugger default delete do else export extends false finally for from function get if import in instanceof let new null of return set static super switch this throw true try typeof undefined var void while with yield'),
+      bi: words('console Math JSON Object Array String Number Boolean Promise Date Map Set parseInt parseFloat setTimeout') },
+    python: { name:'Python', ext:'py', lc:'#', q:['"',"'"], triple:['"""',"'''"], at:true, cap:true,
+      kw: words('and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield'),
+      bi: words('print len range int str float list dict set tuple input open enumerate zip map filter sum min max abs sorted type isinstance bool round') },
+    java: { name:'Java', ext:'java', lc:'//', bc:['/*','*/'], q:['"',"'"], at:true, cap:true,
+      kw: words('abstract assert boolean break byte case catch char class const continue default do double else enum extends false final finally float for goto if implements import instanceof int interface long native new null package private protected public record return short static strictfp super switch synchronized this throw throws transient true try var void volatile while'),
+      bi: [] },
+    swift: { name:'Swift', ext:'swift', lc:'//', bc:['/*','*/'], q:['"'], triple:['"""'], at:true, cap:true,
+      kw: words('actor any as associatedtype async await break case catch class continue default defer deinit do else enum extension fallthrough false fileprivate for func guard if import in init inout internal is let nil open operator private protocol public repeat rethrows return self static struct subscript super switch throw throws true try typealias var where while'),
+      bi: words('print') },
+    vb: { name:'Visual Basic', ext:'vb', lc:"'", rem:true, q:['"'], dq:true, ci:true,
+      kw: words('AddHandler AddressOf And AndAlso As Boolean ByRef Byte ByVal Call Case Catch Char Class Const Continue Date Decimal Declare Default Delegate Dim Do Double Each Else ElseIf End Enum Erase Error Event Exit False Finally For Friend Function Get GoTo Handles If Implements Imports In Inherits Integer Interface Is Let Lib Like Long Loop Me Mod Module MustInherit MustOverride MyBase Namespace New Next Not Nothing Of On Option Optional Or OrElse Overloads Overridable Overrides ParamArray Partial Private Property Protected Public RaiseEvent ReadOnly ReDim Resume Return Select Set Shared Short Single Static Step Stop String Structure Sub Then Throw To True Try TypeOf Using When While With WriteOnly Xor'),
+      bi: [] }
+  };
+  LANGS.jupyter = {};
+  for (var pk in LANGS.python) LANGS.jupyter[pk] = LANGS.python[pk];
+  LANGS.jupyter.name = 'Jupyter'; LANGS.jupyter.ext = 'ipynb'; LANGS.jupyter.cell = true;
+  Object.keys(LANGS).forEach(function(k){
+    var L = LANGS[k]; L.id = k;
+    L.fold = L.ci ? function(x){ return x.toLowerCase(); } : function(x){ return x; };
+    L.kwSet = new Set(L.kw.map(L.fold)); L.biSet = new Set(L.bi.map(L.fold));
+  });
+
+  /* ---------- syntax highlighting ---------- */
+  var ESC = { '&':'&amp;', '<':'&lt;', '>':'&gt;' };
+  function esc(s){ return s.replace(/[&<>]/g, function(c){ return ESC[c]; }); }
+  var NUM = /0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?/y;
+  var ID = /[A-Za-z_$][\w$]*/y;
+  var AT = /@[A-Za-z_][\w.]*/y;
+
+  function highlight(src, L){
+    if (src.length > 400000) return esc(src);
+    var out = '', plain = '', i = 0, n = src.length;
+    function flush(){ if (plain){ out += esc(plain); plain = ''; } }
+    function emit(c, s){ flush(); out += '<span class="t-' + c + '">' + esc(s) + '</span>'; }
+    outer:
+    while (i < n){
+      var ch = src[i], j;
+      if (L.cell && ch === '#' && (i === 0 || src[i-1] === '\n') && src.startsWith('# %%', i)){
+        j = src.indexOf('\n', i); if (j < 0) j = n; emit('cell', src.slice(i, j)); i = j; continue;
+      }
+      if (L.bc && src.startsWith(L.bc[0], i)){
+        j = src.indexOf(L.bc[1], i + 2); j = j < 0 ? n : j + 2; emit('com', src.slice(i, j)); i = j; continue;
+      }
+      if (L.lc && src.startsWith(L.lc, i)){
+        j = src.indexOf('\n', i); if (j < 0) j = n; emit('com', src.slice(i, j)); i = j; continue;
+      }
+      if (L.rem && (ch === 'R' || ch === 'r') && /^rem(?!\w)/i.test(src.substr(i, 4)) && !/\w/.test(src[i-1] || '')){
+        j = src.indexOf('\n', i); if (j < 0) j = n; emit('com', src.slice(i, j)); i = j; continue;
+      }
+      if (L.triple){
+        for (var t = 0; t < L.triple.length; t++){
+          var tq = L.triple[t];
+          if (src.startsWith(tq, i)){
+            j = src.indexOf(tq, i + 3); j = j < 0 ? n : j + 3; emit('str', src.slice(i, j)); i = j; continue outer;
+          }
+        }
+      }
+      if (L.q.indexOf(ch) >= 0){
+        j = i + 1;
+        while (j < n){
+          var c = src[j];
+          if (c === '\n' && ch !== '`') break;
+          if (L.dq){
+            if (c === ch){ if (src[j+1] === ch){ j += 2; continue; } j++; break; }
+          } else {
+            if (c === '\\'){ j += 2; continue; }
+            if (c === ch){ j++; break; }
+          }
+          j++;
+        }
+        if (j > n) j = n;
+        emit('str', src.slice(i, j)); i = j; continue;
+      }
+      if (L.at && ch === '@'){
+        AT.lastIndex = i; var am = AT.exec(src);
+        if (am){ emit('meta', am[0]); i += am[0].length; continue; }
+      }
+      if (ch >= '0' && ch <= '9' && !/[\w$]/.test(src[i-1] || '')){
+        NUM.lastIndex = i; var nm = NUM.exec(src);
+        if (nm){ emit('num', nm[0]); i += nm[0].length; continue; }
+      }
+      if (/[A-Za-z_$]/.test(ch)){
+        ID.lastIndex = i; var im = ID.exec(src); var w = im[0]; var k = L.fold(w); i += w.length;
+        if (L.kwSet.has(k)) emit('kw', w);
+        else if (L.biSet.has(k)) emit('fn', w);
+        else {
+          var p = i; while (src[p] === ' ' || src[p] === '\t') p++;
+          if (src[p] === '(') emit('fn', w);
+          else if (L.cap && ch >= 'A' && ch <= 'Z') emit('type', w);
+          else plain += w;
+        }
+        continue;
+      }
+      plain += ch; i++;
+    }
+    flush();
+    return out;
+  }
+
+  /* ---------- notebook conversion ---------- */
+  function textToIpynb(text){
+    var cells = [], cur = null;
+    function flush(){
+      if (!cur) return;
+      var body = cur.lines.slice();
+      while (body.length && !body[body.length-1].trim()) body.pop();
+      if (!body.length){ cur = null; return; }
+      var src = cur.md ? body.map(function(l){ return l.replace(/^# ?/, ''); }) : body;
+      var arr = src.map(function(l, i){ return i < src.length - 1 ? l + '\n' : l; });
+      cells.push(cur.md ? { cell_type:'markdown', metadata:{}, source:arr }
+                        : { cell_type:'code', execution_count:null, metadata:{}, outputs:[], source:arr });
+      cur = null;
+    }
+    text.split('\n').forEach(function(line){
+      if (/^# %%/.test(line)){ flush(); cur = { md:/\[markdown\]/i.test(line), lines:[] }; }
+      else { if (!cur) cur = { md:false, lines:[] }; cur.lines.push(line); }
+    });
+    flush();
+    return JSON.stringify({ cells:cells, metadata:{ kernelspec:{ display_name:'Python 3', language:'python', name:'python3' }, language_info:{ name:'python' } }, nbformat:4, nbformat_minor:5 }, null, 1);
+  }
+
+  /* ---------- project state and saving ---------- */
+  var project = null, dirty = false, saving = false, saveTimer = null, rev = 0;
+
+  function setStatus(text, cls){ statusEl.textContent = text; statusEl.className = 'save-status ' + (cls || ''); }
+  function markDirty(){
+    dirty = true; rev++;
+    setStatus('Unsaved', 'dirty');
+    clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1500);
+  }
+  async function saveNow(){
+    if (!dirty || !project) return;
+    if (saving) return;
+    saving = true; setStatus('Saving…', '');
+    var myRev = rev;
+    var patch = { name: project.name || 'Untitled', language: project.language, code: project.code || '' };
+    try {
+      await updateProject(project.id, patch);
+      if (rev === myRev){ dirty = false; setStatus('Saved', 'saved'); track('save_code_project', { language: project.language }); }
+      else { saving = false; return saveNow(); }
+    } catch(err){
+      console.error(err);
+      setStatus('Save failed', 'error');
+    }
+    saving = false;
+  }
+
+  /* ---------- editor rendering ---------- */
+  var lastLines = 0;
+  function renderGutter(){
+    var n = ta.value.split('\n').length;
+    if (n === lastLines) return;
+    lastLines = n;
+    var s = ''; for (var i = 1; i <= n; i++) s += i + '\n';
+    gut.textContent = s;
+    gut.style.setProperty('--digits', String(Math.max(2, String(n).length)));
+  }
+  function syncScroll(){ pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; gut.scrollTop = ta.scrollTop; }
+  function render(){
+    pre.innerHTML = highlight(ta.value, LANGS[project.language]) + '\n';
+    renderGutter(); syncScroll();
+  }
+  function updatePos(){
+    var v = ta.value, s = ta.selectionStart, before = v.slice(0, s);
+    var ln = before.split('\n').length, col = s - before.lastIndexOf('\n');
+    $('#pos').textContent = 'Ln ' + ln + ', Col ' + col;
+  }
+  function onInput(){ project.code = ta.value; render(); updatePos(); markDirty(); }
+  ta.addEventListener('input', onInput);
+  ta.addEventListener('scroll', syncScroll);
+  ['keyup','click','touchend','select'].forEach(function(ev){ ta.addEventListener(ev, updatePos); });
+  document.addEventListener('selectionchange', function(){ if (document.activeElement === ta) updatePos(); });
+
+  nameEl.addEventListener('input', function(){ if (!project) return; project.name = nameEl.value; markDirty(); });
+
+  /* ---------- text editing helpers ---------- */
+  function insert(text){
+    ta.focus();
+    var ok = false;
+    try { ok = document.execCommand('insertText', false, text); } catch(e){ ok = false; }
+    if (!ok){ ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); onInput(); }
+  }
+  function transformLines(fn){
+    var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd, s0 = s, e0 = e;
+    var ls = v.lastIndexOf('\n', s - 1) + 1;
+    if (e > s && v[e-1] === '\n') e--;
+    var le = v.indexOf('\n', e); if (le < 0) le = v.length;
+    var origLen = le - ls;
+    var out = fn(v.slice(ls, le).split('\n')).join('\n');
+    ta.setSelectionRange(ls, le); insert(out);
+    if (s0 === e0){ var p = Math.min(ls + out.length, Math.max(ls, s0 + out.length - origLen)); ta.setSelectionRange(p, p); }
+    else ta.setSelectionRange(ls, ls + out.length);
+  }
+  function indentSel(outdent){
+    if (!outdent && ta.selectionStart === ta.selectionEnd){ insert(UNIT); return; }
+    transformLines(function(lines){
+      return lines.map(function(l){
+        if (!outdent) return UNIT + l;
+        return l.startsWith(UNIT) ? l.slice(UNIT.length) : l.replace(/^(?: {1,3}|\t)/, '');
+      });
+    });
+  }
+  function toggleComment(){
+    var lc = LANGS[project.language].lc;
+    if (!lc){ toast('No comment style for this language'); return; }
+    transformLines(function(lines){
+      var nb = lines.filter(function(l){ return l.trim(); });
+      var all = nb.length && nb.every(function(l){ return l.trimStart().startsWith(lc); });
+      if (all){
+        return lines.map(function(l){
+          if (!l.trim()) return l;
+          var i = l.search(/\S/), rest = l.slice(i + lc.length);
+          if (rest[0] === ' ') rest = rest.slice(1);
+          return l.slice(0, i) + rest;
+        });
+      }
+      var min = Math.min.apply(null, nb.map(function(l){ return l.search(/\S/); }));
+      return lines.map(function(l){ return l.trim() ? l.slice(0, min) + lc + ' ' + l.slice(min) : l; });
+    });
+  }
+  var PAIRS = { '{':'}', '(':')', '[':']' };
+  var VB_OPEN = /^\s*(If .* Then|Else|ElseIf .* Then|For .*|While .*|Do|Try|Catch.*|Finally|Select Case .*|Case .*|((Public|Private|Friend|Protected|Shared|Overrides|Overridable) )*(Sub|Function|Class|Module|Structure|Interface|Enum|Property) .*)\s*$/i;
+  function smartNewline(){
+    var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+    var ls = v.lastIndexOf('\n', s - 1) + 1, line = v.slice(ls, s);
+    var indent = line.match(/^[ \t]*/)[0], before = v[s-1], after = v[e], lang = project.language;
+    if (PAIRS[before] && after === PAIRS[before]){
+      insert('\n' + indent + UNIT + '\n' + indent);
+      var p = s + 1 + indent.length + UNIT.length; ta.setSelectionRange(p, p); return;
+    }
+    var extra = '';
+    if (PAIRS[before]) extra = UNIT;
+    else if ((lang === 'python' || lang === 'jupyter') && /:\s*$/.test(line)) extra = UNIT;
+    else if (lang === 'vb' && VB_OPEN.test(line)) extra = UNIT;
+    insert('\n' + indent + extra);
+  }
+  ta.addEventListener('beforeinput', function(e){
+    if (e.isComposing) return;
+    var L = LANGS[project.language];
+    if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph'){ e.preventDefault(); smartNewline(); return; }
+    var v = ta.value, s = ta.selectionStart, sameCaret = s === ta.selectionEnd;
+    if (e.inputType === 'deleteContentBackward' && sameCaret && PAIRS[v[s-1]] === v[s]){
+      e.preventDefault(); ta.setSelectionRange(s - 1, s + 1);
+      try { document.execCommand('delete'); } catch(x){}
+      return;
+    }
+    if (e.inputType !== 'insertText' || !e.data || e.data.length !== 1 || !sameCaret) return;
+    var d = e.data, next = v[s], prev = v[s-1];
+    var atEdge = !next || /[\s)\]}.,;:]/.test(next);
+    if ((d === ')' || d === ']' || d === '}') && next === d){ e.preventDefault(); ta.setSelectionRange(s + 1, s + 1); return; }
+    if ((d === ')' || d === ']' || d === '}') && /^[ \t]+$/.test(v.slice(v.lastIndexOf('\n', s - 1) + 1, s)) && v.slice(s - UNIT.length, s) === UNIT){
+      e.preventDefault(); ta.setSelectionRange(s - UNIT.length, s); insert(d); return;
+    }
+    if (PAIRS[d] && atEdge){ e.preventDefault(); insert(d + PAIRS[d]); var p1 = ta.selectionStart - 1; ta.setSelectionRange(p1, p1); return; }
+    if (L.q.indexOf(d) >= 0){
+      if (next === d){ e.preventDefault(); ta.setSelectionRange(s + 1, s + 1); return; }
+      if (atEdge && !/\w/.test(prev || '')){ e.preventDefault(); insert(d + d); var p2 = ta.selectionStart - 1; ta.setSelectionRange(p2, p2); }
+    }
+  });
+  ta.addEventListener('keydown', function(e){
+    var mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'Tab'){ e.preventDefault(); indentSel(e.shiftKey); return; }
+    if (mod && e.key === 'Enter'){ e.preventDefault(); run(); return; }
+    if (mod && (e.key === 's' || e.key === 'S')){ e.preventDefault(); saveNow().then(function(){ toast('Saved'); }); return; }
+    if (mod && e.key === '/'){ e.preventDefault(); toggleComment(); }
+  });
+
+  /* ---------- symbol keys ---------- */
+  var KEYS = [
+    { l:'Tab', a:'tab', al:'Insert indent' }, { l:'Comment', a:'cmt', al:'Toggle comment' },
+    { l:'{ }', t:'{}', b:1 }, { l:'( )', t:'()', b:1 }, { l:'[ ]', t:'[]', b:1 }, { l:'" "', t:'""', b:1 },
+    { l:';', t:';' }, { l:':', t:':' }, { l:'=', t:'=' }, { l:'.', t:'.' }, { l:',', t:',' },
+    { l:'<', t:'<' }, { l:'>', t:'>' }, { l:'+', t:'+' }, { l:'-', t:'-' }, { l:'*', t:'*' }, { l:'/', t:'/' },
+    { l:'!', t:'!' }, { l:'&', t:'&' }, { l:'|', t:'|' }, { l:'_', t:'_' }, { l:'#', t:'#' }, { l:'$', t:'$' },
+    { l:'\\', t:'\\' }, { l:"'", t:"'" }
+  ];
+  function pressKey(k){
+    if (k.a === 'tab'){ ta.focus(); indentSel(false); return; }
+    if (k.a === 'cmt'){ ta.focus(); toggleComment(); return; }
+    insert(k.t);
+    if (k.b){ var p = ta.selectionStart - 1; ta.setSelectionRange(p, p); }
+  }
+  KEYS.forEach(function(k){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'key' + (k.a ? ' wide' : ''); b.textContent = k.l;
+    if (k.al) b.setAttribute('aria-label', k.al);
+    var down = false;
+    b.addEventListener('pointerdown', function(e){ e.preventDefault(); down = true; b.classList.add('pressed'); });
+    b.addEventListener('pointerup', function(){ b.classList.remove('pressed'); if (down){ down = false; pressKey(k); } });
+    ['pointercancel','pointerleave'].forEach(function(ev){ b.addEventListener(ev, function(){ down = false; b.classList.remove('pressed'); }); });
+    b.addEventListener('click', function(e){ e.preventDefault(); });
+    keysEl.appendChild(b);
+  });
+  ta.addEventListener('focus', function(){ keysEl.classList.add('show'); });
+  ta.addEventListener('blur', function(){
+    setTimeout(function(){ if (document.activeElement !== ta) keysEl.classList.remove('show'); }, 180);
+  });
+
+  /* ---------- keep the editor above the phone keyboard ---------- */
+  var vv = window.visualViewport, appEl = $('#app');
+  function fit(){
+    if (!vv) return;
+    appEl.style.height = vv.height + 'px';
+    appEl.style.transform = vv.offsetTop ? 'translateY(' + vv.offsetTop + 'px)' : '';
+    document.body.classList.toggle('kb', window.innerHeight - vv.height > 120);
+  }
+  if (vv){ vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+
+  /* ---------- running code ---------- */
+  var JS_WORKER = [
+    "var fmt = function(v){",
+    "  if (typeof v === 'string') return v;",
+    "  if (typeof v === 'function') return v.toString();",
+    "  try { return (typeof v === 'object' && v !== null) ? JSON.stringify(v, function(k, x){ return typeof x === 'bigint' ? x + 'n' : x; }, 2) : String(v); }",
+    "  catch (e) { return String(v); }",
+    "};",
+    "var send = function(type, args){ postMessage({ type: type, text: args.map(fmt).join(' ') }); };",
+    "var con = { log: function(){ send('log', [].slice.call(arguments)); }, info: function(){ send('log', [].slice.call(arguments)); }, table: function(){ send('log', [].slice.call(arguments)); }, warn: function(){ send('warn', [].slice.call(arguments)); }, error: function(){ send('err', [].slice.call(arguments)); } };",
+    "onmessage = async function(e){",
+    "  var AF = Object.getPrototypeOf(async function(){}).constructor;",
+    "  try { await new AF('console', e.data.code)(con); postMessage({ type: 'done' }); }",
+    "  catch (err) { postMessage({ type: 'err', text: (err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : String(err)) }); postMessage({ type: 'done', failed: true }); }",
+    "};"
+  ].join('\n');
+
+  var PY_BASE = 'https://cdn.jsdelivr.net/npm/pyodide@0.26.4/full/';
+  var PY_WORKER = [
+    "var py = null, loading = null;",
+    "function post(type, text){ postMessage({ type: type, text: text }); }",
+    "async function init(){",
+    "  importScripts('" + PY_BASE + "pyodide.js');",
+    "  py = await loadPyodide({ indexURL: '" + PY_BASE + "' });",
+    "  py.setStdout({ batched: function(s){ post('log', s); } });",
+    "  py.setStderr({ batched: function(s){ post('err', s); } });",
+    "}",
+    "function clean(msg){",
+    "  var lines = String(msg).split('\\n'), out = [];",
+    "  for (var i = 0; i < lines.length; i++){",
+    "    if (/File \"\\/lib\\/(python|pyodide)/.test(lines[i])){ i++; continue; }",
+    "    out.push(lines[i]);",
+    "  }",
+    "  return out.join('\\n').replace(/^Traceback \\(most recent call last\\):\\n(?=\\S)/, '');",
+    "}",
+    "function show(v){",
+    "  if (v === undefined || v === null) return null;",
+    "  var s = (typeof v === 'string') ? \"'\" + v + \"'\" : String(v);",
+    "  if (v && typeof v.destroy === 'function') v.destroy();",
+    "  return s;",
+    "}",
+    "onmessage = async function(e){",
+    "  var m = e.data;",
+    "  try {",
+    "    if (!py){ post('status', 'Loading Python…'); if (!loading) loading = init(); await loading; }",
+    "    postMessage({ type: 'started' });",
+    "    var g = py.globals.get('dict')(); g.set('__name__', '__main__');",
+    "    if (m.notebook){",
+    "      var parts = m.code.split(/^# %%.*$/m), heads = m.code.match(/^# %%.*$/gm) || [];",
+    "      var first = parts.shift();",
+    "      var cells = []; if (first && first.trim()) cells.push({ md: false, src: first });",
+    "      for (var i = 0; i < parts.length; i++) cells.push({ md: /\\[markdown\\]/i.test(heads[i] || ''), src: parts[i] });",
+    "      var n = 0;",
+    "      for (var c = 0; c < cells.length; c++){",
+    "        if (cells[c].md || !cells[c].src.trim()) continue;",
+    "        n++; post('sys', '[cell ' + n + ']');",
+    "        var r = await py.runPythonAsync(cells[c].src, { globals: g });",
+    "        var s = show(r); if (s !== null) post('log', 'Out: ' + s);",
+    "      }",
+    "    } else {",
+    "      await py.runPythonAsync(m.code, { globals: g });",
+    "    }",
+    "    g.destroy();",
+    "    postMessage({ type: 'done' });",
+    "  } catch (err) {",
+    "    post('err', clean(err && err.message ? err.message : err));",
+    "    postMessage({ type: 'done', failed: true });",
+    "  }",
+    "};"
+  ].join('\n');
+
+  var worker = null, workerKind = null, wurl = null, tmr = null, t0 = 0, running = false;
+
+  function showCon(){ conEl.hidden = false; }
+  function clearOut(){ outEl.replaceChildren(); }
+  function line(kind, text){
+    var d = document.createElement('div'); d.className = 'l-' + kind; d.textContent = text;
+    outEl.appendChild(d); outEl.scrollTop = outEl.scrollHeight;
+    if (outEl.childElementCount > 1000 && running) stopRun('Stopped: too much output');
+  }
+  function setRunning(on){
+    running = on;
+    var b = $('#runBtn');
+    b.classList.toggle('stop', on);
+    b.setAttribute('aria-label', on ? 'Stop running' : 'Run code');
+    $('#runLabel').textContent = on ? 'Stop' : 'Run';
+    $('#icPlay').hidden = on; $('#icStop').hidden = !on;
+  }
+  function killWorker(){
+    clearTimeout(tmr);
+    if (worker){ worker.terminate(); worker = null; workerKind = null; }
+    if (wurl){ URL.revokeObjectURL(wurl); wurl = null; }
+  }
+  function finish(){ clearTimeout(tmr); setRunning(false); }
+  function stopRun(msg){ if (!running) return; line('warn', msg); killWorker(); setRunning(false); }
+  function armTimeout(ms, label){
+    clearTimeout(tmr);
+    tmr = setTimeout(function(){ stopRun('Stopped: the code ran longer than ' + label); }, ms);
+  }
+  function makeWorker(src){
+    wurl = URL.createObjectURL(new Blob([src], { type:'text/javascript' }));
+    return new Worker(wurl);
+  }
+
+  function runJS(code){
+    showCon(); clearOut(); line('sys', 'Running ' + (project.name || 'code') + '…'); setRunning(true); t0 = performance.now();
+    try { worker = makeWorker(JS_WORKER); workerKind = 'js'; }
+    catch(err){ line('err', 'Could not start the code runner: ' + err.message); killWorker(); setRunning(false); return; }
+    worker.onmessage = function(ev){
+      var m = ev.data;
+      if (m.type === 'done'){
+        line('sys', m.failed ? 'Stopped by an error' : 'Finished in ' + Math.round(performance.now() - t0) + ' ms');
+        killWorker(); setRunning(false);
+      } else line(m.type === 'err' ? 'err' : m.type === 'warn' ? 'warn' : 'log', m.text);
+    };
+    worker.onerror = function(ev){ line('err', ev.message || 'Runner error'); killWorker(); setRunning(false); };
+    armTimeout(15000, '15 seconds');
+    worker.postMessage({ code: code });
+  }
+
+  function runPy(code, notebook){
+    showCon(); clearOut(); setRunning(true); t0 = performance.now();
+    var fresh = !worker || workerKind !== 'py';
+    line('sys', fresh ? 'Loading Python. This takes a moment the first time…' : 'Running…');
+    if (fresh){
+      killWorker();
+      try { worker = makeWorker(PY_WORKER); workerKind = 'py'; }
+      catch(err){ line('err', 'Could not start Python: ' + err.message); killWorker(); setRunning(false); return; }
+    }
+    worker.onmessage = function(ev){
+      var m = ev.data;
+      if (m.type === 'started'){ t0 = performance.now(); armTimeout(30000, '30 seconds'); }
+      else if (m.type === 'done'){
+        line('sys', m.failed ? 'Stopped by an error' : 'Finished in ' + Math.round(performance.now() - t0) + ' ms');
+        finish();
+      } else if (m.type === 'status') line('sys', m.text);
+      else line(m.type === 'err' ? 'err' : m.type === 'warn' ? 'warn' : m.type === 'sys' ? 'sys' : 'log', m.text);
+    };
+    worker.onerror = function(ev){
+      line('err', 'Python could not start. Check your internet connection and try again.');
+      killWorker(); setRunning(false);
+    };
+    armTimeout(120000, '2 minutes while loading');
+    worker.postMessage({ code: code, notebook: notebook });
+  }
+
+  function run(){
+    if (running){ stopRun('Stopped'); return; }
+    if (!project) return;
+    var L = project.language, code = project.code || '';
+    track('run_code', { language: L });
+    if (L === 'javascript'){ runJS(code); return; }
+    if (L === 'python' || L === 'jupyter'){
+      if (lsGet(PY_KEY) === '1'){ runPy(code, L === 'jupyter'); return; }
+      openPythonConfirm(function(){ lsSet(PY_KEY, '1'); runPy(code, L === 'jupyter'); });
+      return;
+    }
+    showCon(); clearOut();
+    line('sys', LANGS[L].name + ' cannot run in this editor yet. JavaScript, Python and Jupyter run here. You can still write, save and copy ' + LANGS[L].name + ' code.');
+  }
+  $('#runBtn').addEventListener('click', run);
+  $('#conClear').addEventListener('click', clearOut);
+  $('#conHide').addEventListener('click', function(){ conEl.hidden = true; });
+
+  /* ---------- sheets ---------- */
+  function openSheet(nodes){
+    sheetEl.replaceChildren.apply(sheetEl, nodes);
+    sheetBg.classList.add('show');
+  }
+  function closeSheet(){ sheetBg.classList.remove('show'); }
+  sheetBg.addEventListener('click', function(e){ if (e.target === sheetBg) closeSheet(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeSheet(); });
+
+  var ICONS = {
+    save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/>',
+    down: '<path d="M12 3v14"/><path d="M7 12l5 5 5-5"/><path d="M5 21h14"/>',
+    nb: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6"/><path d="M9 12h6"/>',
+    clear: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
+  };
+  function item(icon, label, sub, fn){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'sheet-item';
+    var ic = document.createElement('span'); ic.className = 'sheet-icon';
+    ic.innerHTML = '<svg viewBox="0 0 24 24">' + ICONS[icon] + '</svg>';
+    var tx = document.createElement('div'); tx.textContent = label;
+    if (sub){ var s = document.createElement('span'); s.className = 'sub'; s.textContent = sub; tx.appendChild(s); }
+    b.append(ic, tx);
+    b.addEventListener('click', function(){ closeSheet(); fn(); });
+    return b;
+  }
+  function grip(){ var g = document.createElement('div'); g.className = 'sheet-grip'; return g; }
+  function head(t){ var h = document.createElement('h3'); h.textContent = t; return h; }
+  function sep(){ var d = document.createElement('div'); d.className = 'sheet-sep'; return d; }
+
+  function setFs(v){
+    var fs = Math.max(14, Math.min(22, v));
+    document.documentElement.style.setProperty('--fs', fs + 'px');
+    lsSet(FS_KEY, String(fs));
+    return fs;
+  }
+  function curFs(){ return parseInt(getComputedStyle(document.documentElement).getPropertyValue('--fs'), 10) || 16; }
+  function sizeRow(){
+    var d = document.createElement('div'); d.className = 'size-row';
+    var l = document.createElement('span'); l.className = 'lbl'; l.textContent = 'Text size';
+    var v = document.createElement('span'); v.className = 'val'; v.textContent = curFs() + ' px';
+    function mk(label, delta, aria){
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-label', aria);
+      b.addEventListener('click', function(){ v.textContent = setFs(curFs() + delta) + ' px'; setTimeout(syncScroll, 0); });
+      return b;
+    }
+    d.append(l, mk('A−', -1, 'Smaller text'), v, mk('A+', 1, 'Larger text'));
+    return d;
+  }
+  function copyText(s, msg){
+    var done = function(ok){ toast(ok ? msg : 'Copy was blocked. Select the text and copy it by hand.'); };
+    var fallback = function(){
+      var t = document.createElement('textarea');
+      t.value = s; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;width:1px;height:1px';
+      document.body.appendChild(t); t.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch(e){}
+      t.remove(); done(ok);
+    };
+    try { navigator.clipboard.writeText(s).then(function(){ done(true); }, fallback); } catch(e){ fallback(); }
+  }
+  function safeName(){ return (project.name || 'code').trim().replace(/[^a-z0-9-_]/gi, '_') || 'code'; }
+  function download(name, text, type){
+    var url = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' }));
+    var a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function openMenu(){
+    var L = LANGS[project.language];
+    var nodes = [grip(), head('Code'),
+      item('save', 'Save now', 'Saved to your KUMG account', function(){ saveNow().then(function(){ if (!dirty) toast('Saved'); }); }),
+      item('copy', 'Copy code', 'Copy the whole file', function(){ copyText(project.code || '', 'Code copied'); }),
+      item('down', 'Download file', safeName() + '.' + L.ext, function(){
+        if (project.language === 'jupyter') download(safeName() + '.ipynb', textToIpynb(project.code || ''), 'application/json');
+        else download(safeName() + '.' + L.ext, project.code || '');
+      })
+    ];
+    if (project.language === 'jupyter'){
+      nodes.push(item('nb', 'Copy as notebook (.ipynb)', 'For Jupyter, Colab and others', function(){ copyText(textToIpynb(project.code || ''), 'Notebook copied'); }));
+    }
+    nodes.push(sep(), sizeRow(), sep(), item('clear', 'Clear output', '', clearOut));
+    openSheet(nodes);
+  }
+  $('#moreBtn').addEventListener('click', openMenu);
+
+  function openPythonConfirm(onYes){
+    var note = document.createElement('p'); note.className = 'note';
+    note.textContent = 'Python runs inside your browser. The first time, it downloads about 10 MB. After that it is stored on your phone and starts faster.';
+    var go = document.createElement('button'); go.type = 'button'; go.className = 'sheet-item primary'; go.textContent = 'Download and run';
+    go.addEventListener('click', function(){ closeSheet(); onYes(); });
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'sheet-item'; no.textContent = 'Not now';
+    no.addEventListener('click', closeSheet);
+    openSheet([grip(), head('Run Python'), note, go, no]);
+  }
+
+  /* ---------- language picker ---------- */
+  Object.keys(CODE_LANGS).forEach(function(k){
+    var o = document.createElement('option'); o.value = k; o.textContent = CODE_LANGS[k].name; langSel.appendChild(o);
+  });
+  langSel.addEventListener('change', function(){
+    var old = project.language, next = langSel.value;
+    var text = ta.value;
+    project.language = next;
+    if (!text.trim() || text === CODE_STARTERS[old]){
+      ta.value = CODE_STARTERS[next] || ''; project.code = ta.value;
+    }
+    render(); updatePos(); markDirty();
+    track('change_code_language', { language: next });
+  });
+
+  /* ---------- leaving the page ---------- */
+  $('#backBtn').addEventListener('click', async function(e){
+    e.preventDefault();
+    await saveNow();
+    location.href = 'index.html';
+  });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) saveNow(); });
+  window.addEventListener('pagehide', function(){ saveNow(); });
+  window.addEventListener('beforeunload', function(e){ if (dirty){ e.preventDefault(); e.returnValue = ''; } });
+
+  /* ---------- start ---------- */
+  (async function(){
+    var fs = parseInt(lsGet(FS_KEY), 10);
+    if (fs) document.documentElement.style.setProperty('--fs', Math.max(14, Math.min(22, fs)) + 'px');
+
+    var sess = await db.auth.getSession();
+    if (!sess.data.session){ location.href = 'auth.html'; return; }
+
+    var id = new URLSearchParams(location.search).get('id');
+    if (!id){ location.href = 'index.html'; return; }
+
+    try { project = await getProject(id); }
+    catch(err){
+      setStatus('Not found', 'error'); toast('Project not found');
+      setTimeout(function(){ location.href = 'index.html'; }, 900);
+      return;
+    }
+
+    if (!project.language || project.language === 'web'){
+      location.replace('editor.html?id=' + encodeURIComponent(id));
+      return;
+    }
+    if (!LANGS[project.language]) project.language = 'javascript';
+    if (typeof project.code !== 'string') project.code = '';
+
+    nameEl.value = project.name || '';
+    langSel.value = project.language;
+    ta.value = project.code;
+    ta.disabled = false;
+    render(); updatePos();
+    setStatus('Saved', 'saved');
+    track('open_code_project', { language: project.language });
+  })();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+</script>
+</body>
+</html>

@@ -140,8 +140,8 @@ async function load(){
   userPlan = (profile.data && profile.data.plan) || 'free';
 
   var noteEl = document.getElementById('planNote');
-  if (userPlan === 'pro'){
-    noteEl.textContent = 'Pro plan: unlimited shops and unlimited products';
+  if (userPlan !== 'free'){
+    noteEl.textContent = (userPlan === 'pro' ? 'Pro' : 'Ultra') + ' plan: unlimited shops and unlimited products';
     noteEl.classList.add('pro');
   } else {
     noteEl.textContent = 'Free plan: 1 shop with up to 5 products';
@@ -207,7 +207,7 @@ async function load(){
     });
   });
 
-  if (userPlan === 'pro' || shops.data.length < 1){
+  if (userPlan !== 'free' || shops.data.length < 1){
     var btn = document.createElement('button');
     btn.className = 'btn btn-block';
     btn.textContent = '+ Create another shop';

@@ -197,7 +197,7 @@ async function loadProducts(){
   document.getElementById('counter').textContent =
     plan === 'free'
       ? `${data.length} / 5 products (Free plan)`
-      : `${data.length} products (Pro)`;
+      : `${data.length} products (unlimited)`;
 
   if (!data.length){
     listEl.innerHTML = `

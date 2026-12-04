@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0A0A0A">
-<title>Upgrade to Pro — KUMG</title>
+<title>Plans — KUMG</title>
 <script>
 (function(){
   var t = localStorage.getItem('kumg_theme');
@@ -54,6 +54,15 @@
   .already-pro h2{margin:0 0 6px;font-size:20px;font-weight:800;color:#fff}
   .already-pro p{margin:0;font-size:13.5px;opacity:.9}
   .pending-box{background:#2A2208;border:1px solid #7A6520;color:#F5DEA0;border-radius:12px;padding:14px;font-size:13px;line-height:1.55;margin-bottom:16px}
+  .plan-picker{display:grid;gap:10px;margin-bottom:12px}
+  .plan-opt{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer}
+  .plan-opt.on{border-color:var(--green)}
+  .plan-opt input{grid-row:1 / span 2;width:20px;height:20px;accent-color:var(--green)}
+  .plan-opt .plan-name{font-weight:800;font-size:16px;color:var(--mint)}
+  .plan-opt .plan-price{font-weight:900;font-size:20px;color:var(--mint)}
+  .plan-opt .plan-price small{font-size:12px;font-weight:600;color:var(--muted)}
+  .plan-opt .plan-desc{grid-column:2 / span 2;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .plan-note{font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 16px}
 </style>
 </head>
 <body>
@@ -73,25 +82,31 @@
 <main class="container" style="max-width:520px">
 
   <div class="hero" id="heroBlock">
-    <h1>Upgrade to Pro</h1>
-    <p>Unlimited everything. Cancel anytime by simply not renewing.</p>
-    <div class="price-row"><span class="price">$5</span><span class="price-period">/ month</span></div>
+    <h1>Choose your plan</h1>
+    <p>Pay by EcoCash. Nothing renews automatically, so you decide when to pay again.</p>
   </div>
 
   <div class="already-pro" id="alreadyPro" style="display:none">
-    <h2>You're already Pro</h2>
-    <p>Unlimited sites, shops, products, and AI. Enjoy.</p>
+    <h2>You're on Ultra</h2>
+    <p>Our top plan is active on your account. Thank you for supporting KUMG.</p>
   </div>
 
   <div id="formArea">
-    <div class="benefits">
-      <h3>What you unlock</h3>
-      <div class="benefit"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><strong>Unlimited websites</strong> — publish as many as you want</div></div>
-      <div class="benefit"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><strong>Unlimited shops</strong> — no 5-product limit</div></div>
-      <div class="benefit"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><strong>Unlimited AI</strong> — no daily limits on messages or images</div></div>
-      <div class="benefit"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><strong>Priority queue</strong> — faster AI responses</div></div>
-      <div class="benefit"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><strong>All future features</strong> — free forever</div></div>
+    <div class="plan-picker" role="radiogroup" aria-label="Plan">
+      <label class="plan-opt" id="optPro">
+        <input type="radio" name="plan" value="pro">
+        <span class="plan-name">Pro</span>
+        <span class="plan-price">$5<small> / month</small></span>
+        <span class="plan-desc">5 published sites · unlimited shops and products · 1,500 AI messages a month · more server code runs</span>
+      </label>
+      <label class="plan-opt" id="optUltra">
+        <input type="radio" name="plan" value="ultra">
+        <span class="plan-name">Ultra</span>
+        <span class="plan-price">$15<small> / month</small></span>
+        <span class="plan-desc">20 published sites · unlimited shops and products · 5,000 AI messages a month · the most server code runs</span>
+      </label>
     </div>
+    <p class="plan-note" id="planNote">Free gives you 1 site, 1 shop with 5 products and 20 AI messages a day. Until 3 January 2027, Pro and Ultra have unlimited sites and AI; the monthly limits above start that day.</p>
 
     <div class="pay-box">
       <h3>Step 1 — Send payment</h3>
@@ -99,22 +114,22 @@
       <p class="pay-num-hint">EcoCash number</p>
       <button class="copy-btn" id="copyNum">Copy number</button>
       <div class="pay-amount">
-        <div><div class="l">Amount to send</div><div class="v">$5.00 USD</div></div>
-        <div style="text-align:right"><div class="l">Currency</div><div class="v">USD</div></div>
+        <div><div class="l">Amount to send</div><div class="v" id="amountVal">$5.00 USD</div></div>
+        <div style="text-align:right"><div class="l">Plan</div><div class="v" id="planVal">Pro</div></div>
       </div>
     </div>
 
     <div class="steps">
       <h3>How it works</h3>
       <div class="step"><div class="n">1</div><div>Open your EcoCash app or dial <strong>*151#</strong>.</div></div>
-      <div class="step"><div class="n">2</div><div>Send <strong>$5 USD</strong> to <strong>0790272300</strong>.</div></div>
+      <div class="step"><div class="n">2</div><div>Send <strong id="stepAmount">$5 USD</strong> to <strong>0790272300</strong>.</div></div>
       <div class="step"><div class="n">3</div><div>Use <strong>your email</strong> as the reference. Example: <em>you@gmail.com</em>.</div></div>
       <div class="step"><div class="n">4</div><div>Come back here and fill the form below.</div></div>
-      <div class="step"><div class="n">5</div><div>You'll be upgraded to Pro within <strong>5 minutes</strong>.</div></div>
+      <div class="step"><div class="n">5</div><div>We check the payment and switch your plan, usually within <strong>5 minutes</strong>.</div></div>
     </div>
 
     <div class="pending-box" id="pendingBox" style="display:none">
-      You've already submitted a payment confirmation. It's being reviewed. You'll be upgraded as soon as it's verified.
+      You've already submitted a payment confirmation. It's being reviewed. Your plan changes as soon as it's verified.
     </div>
 
     <div class="form-box" id="formBox">
@@ -132,7 +147,7 @@
 
       <div class="check-row">
         <input type="checkbox" id="confirmed">
-        <label for="confirmed" style="cursor:pointer">I confirm I have sent <strong>$5 USD</strong> to 0790272300 via EcoCash.</label>
+        <label for="confirmed" style="cursor:pointer">I confirm I have sent <strong id="confirmAmount">$5 USD</strong> to 0790272300 via EcoCash for the <strong id="confirmPlan">Pro</strong> plan.</label>
       </div>
 
       <button class="btn btn-block" id="submitBtn" style="margin-top:18px">Submit confirmation</button>
@@ -142,7 +157,7 @@
   <div class="success-box" id="successBox">
     <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
     <h2>Thanks!</h2>
-    <p>We received your confirmation. You'll be upgraded to Pro within <strong>5 minutes</strong>. Refresh the Settings page shortly to see your new plan.</p>
+    <p>We received your confirmation. We'll switch your plan within <strong>5 minutes</strong>. Refresh the Settings page shortly to see it.</p>
   </div>
 
   <p style="text-align:center;font-size:12px;color:var(--muted);padding:20px 0;line-height:1.5">
@@ -159,7 +174,8 @@
 <script src="js/analytics.js"></script>
 <script>
 const ECOCASH_NUMBER = '0790272300';
-const PRO_PRICE = 5.00;
+const PRICES = { pro: 5, ultra: 15 };
+const NAMES = { pro: 'Pro', ultra: 'Ultra' };
 
 let userId = null;
 let userEmail = null;
@@ -176,6 +192,23 @@ function toast(msg){
   t.textContent = msg; t.classList.add('show');
   setTimeout(function(){ t.classList.remove('show'); }, 2200);
 }
+
+function selectedPlan(){
+  var el = document.querySelector('input[name="plan"]:checked');
+  return el ? el.value : 'pro';
+}
+function refreshChoice(){
+  var p = selectedPlan();
+  var usd = '$' + PRICES[p];
+  document.getElementById('optPro').classList.toggle('on', p === 'pro');
+  document.getElementById('optUltra').classList.toggle('on', p === 'ultra');
+  document.getElementById('amountVal').textContent = usd + '.00 USD';
+  document.getElementById('planVal').textContent = NAMES[p];
+  document.getElementById('stepAmount').textContent = usd + ' USD';
+  document.getElementById('confirmAmount').textContent = usd + ' USD';
+  document.getElementById('confirmPlan').textContent = NAMES[p];
+}
+document.querySelectorAll('input[name="plan"]').forEach(function(r){ r.addEventListener('change', refreshChoice); });
 
 document.getElementById('payNum').textContent = ECOCASH_NUMBER;
 document.getElementById('copyNum').addEventListener('click', async function(){
@@ -197,12 +230,20 @@ async function init(){
   var profile = await db.from('profiles').select('plan').eq('id', userId).single();
   var plan = (profile && profile.data && profile.data.plan) || 'free';
 
-  if (plan === 'pro'){
+  if (plan === 'ultra' || plan === 'studio'){
     heroBlock.style.display = 'none';
     formArea.style.display = 'none';
     alreadyPro.style.display = 'block';
     return;
   }
+
+  var pick = document.querySelector('input[name="plan"][value="' + (plan === 'pro' ? 'ultra' : 'pro') + '"]');
+  pick.checked = true;
+  if (plan === 'pro'){
+    document.querySelector('#heroBlock h1').textContent = "You're on Pro";
+    document.querySelector('#heroBlock p').textContent = 'Want more? Upgrade to Ultra by EcoCash. Nothing renews automatically.';
+  }
+  refreshChoice();
 
   kumgTrack('view_upgrade_page');
 
@@ -220,6 +261,7 @@ document.getElementById('submitBtn').addEventListener('click', async function(){
   var reference = document.getElementById('reference').value.trim();
   var note = document.getElementById('note').value.trim();
   var confirmed = document.getElementById('confirmed').checked;
+  var plan = selectedPlan();
 
   if (!ecocashFrom){ toast('Please enter the EcoCash number you sent from'); return; }
   if (!confirmed){ toast('Please confirm you sent the payment'); return; }
@@ -243,14 +285,15 @@ document.getElementById('submitBtn').addEventListener('click', async function(){
       user_id: userId,
       email: userEmail,
       ecocash_from: ecocashFrom,
-      amount: PRO_PRICE,
+      amount: PRICES[plan],
+      plan: plan,
       reference: reference || null,
       note: note || null,
       status: 'pending'
     });
     if (insert.error) throw insert.error;
 
-    kumgTrack('upgrade_submitted', { ecocash_from: ecocashFrom });
+    kumgTrack('upgrade_submitted', { ecocash_from: ecocashFrom, plan: plan });
 
     formArea.style.display = 'none';
     successBox.classList.add('show');

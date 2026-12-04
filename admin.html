@@ -130,7 +130,7 @@ function esc(s){
     db.from('profiles').select('*', { count:'exact', head:true }),
     db.from('projects').select('*', { count:'exact', head:true }),
     db.from('projects').select('*', { count:'exact', head:true }).eq('is_published', true),
-    db.from('profiles').select('*', { count:'exact', head:true }).eq('plan', 'pro'),
+    db.from('profiles').select('*', { count:'exact', head:true }).in('plan', ['pro', 'ultra', 'studio']),
     db.from('shops').select('*', { count:'exact', head:true }),
     db.from('sponsors').select('*', { count:'exact', head:true })
   ]);
@@ -155,7 +155,7 @@ function esc(s){
   }
 
   wrap.innerHTML = users.map(function(u){
-    const planClass = u.plan === 'pro' ? 'plan-pro' : 'plan-free';
+    const planClass = (u.plan && u.plan !== 'free') ? 'plan-pro' : 'plan-free';
     return '<div class="u-row">' +
       '<div class="top">' +
         '<div class="email">' + esc(u.email || u.username || 'unknown') + '</div>' +

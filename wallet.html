@@ -71,7 +71,7 @@
     <h3>Redeem</h3>
     <button class="redeem-card" id="proBtn" type="button">
       <div class="redeem-icon"><svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 .9-4.5 4.3 1.1 6.3L12 16.8 6.4 19.5l1.1-6.3L3 8.9 9 8z"/></svg></div>
-      <div class="redeem-body"><h4>Become Pro</h4><p>Unlimited sites, shops, and AI</p></div>
+      <div class="redeem-body"><h4>Become Pro</h4><p>5 sites, unlimited shops, 1,500 AI messages a month</p></div>
       <div class="redeem-price">$5.00</div>
     </button>
     <button class="redeem-card" id="cashBtn" type="button">
@@ -91,7 +91,7 @@
   <div class="modal">
     <h3>Confirm upgrade</h3>
     <p>Spend <strong>$5.00</strong> from your wallet to unlock Pro immediately?</p>
-    <div class="info-box">You get unlimited websites, shops, products, and AI. This does not expire monthly — you keep Pro indefinitely.</div>
+    <div class="info-box">Pro gives you 5 published sites, unlimited shops and products, and 1,500 AI messages a month. Until 3 January 2027 sites and AI are unlimited. Pro bought with your wallet has no expiry date.</div>
     <div class="modal-actions">
       <button class="btn-ghost" id="proCancel">Cancel</button>
       <button id="proConfirm">Confirm</button>
@@ -157,9 +157,9 @@ async function loadWallet(){
   userPlan = (p.data && p.data.plan) || 'free';
 
   var proBtn = document.getElementById('proBtn');
-  if (userPlan === 'pro'){
+  if (userPlan === 'pro' || userPlan === 'ultra' || userPlan === 'studio'){
     proBtn.disabled = true;
-    proBtn.querySelector('.redeem-body h4').textContent = 'You are Pro';
+    proBtn.querySelector('.redeem-body h4').textContent = userPlan === 'pro' ? 'You are Pro' : 'You are Ultra';
     proBtn.querySelector('.redeem-body p').textContent = 'Thanks for supporting KUMG';
     proBtn.querySelector('.redeem-price').textContent = '✓';
   } else if (currentBalance < 500){
@@ -167,7 +167,7 @@ async function loadWallet(){
     proBtn.querySelector('.redeem-body p').textContent = 'You need $5.00 to unlock';
   } else {
     proBtn.disabled = false;
-    proBtn.querySelector('.redeem-body p').textContent = 'Unlimited sites, shops, and AI';
+    proBtn.querySelector('.redeem-body p').textContent = '5 sites, unlimited shops, 1,500 AI messages a month';
   }
 
   var cashBtn = document.getElementById('cashBtn');

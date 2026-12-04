@@ -403,23 +403,34 @@ function removeTyping(){
   if (el) el.remove();
 }
 
+async function authHeaders(){
+  var sess = await db.auth.getSession();
+  var token = sess.data.session && sess.data.session.access_token;
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (token || '') };
+}
+
+function showUsage(json){
+  if (json.limit === null || json.limit === undefined){
+    usageEl.innerHTML = '<span>Unlimited AI</span>';
+    usageEl.style.color = 'var(--green)';
+    return;
+  }
+  var when = json.period === 'month' ? 'this month' : 'today';
+  usageEl.innerHTML = '<span>Msg ' + json.used + '/' + json.limit + ' ' + when + '</span>';
+  if (json.imageLimit !== null && json.imageLimit !== undefined){
+    usageEl.innerHTML += '<span class="sep">·</span><span>Img ' + json.images + '/' + json.imageLimit + '</span>';
+  }
+  usageEl.style.color = '';
+}
+
 async function refreshUsage(){
   try {
     var res = await fetch(AI_API + '/api/ai/usage', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: userId })
+      method: 'POST', headers: await authHeaders(), body: '{}'
     });
     var json = await res.json();
     if (!json.ok) return;
-    if (json.limit === null){
-      usageEl.innerHTML = '<span>Pro · unlimited</span>';
-      usageEl.style.color = 'var(--green)';
-    } else {
-      usageEl.innerHTML = '<span>Msg ' + json.used + '/' + json.limit + '</span>' +
-        '<span class="sep">·</span>' +
-        '<span>Img ' + json.images + '/' + json.imageLimit + '</span>';
-      usageEl.style.color = '';
-    }
+    showUsage(json);
   } catch(e){}
 }
 
@@ -524,14 +535,13 @@ async function send(text){
   document.querySelectorAll('.mode-pill').forEach(function(b){ b.classList.remove('active'); });
 
   try {
-    var apiMessages = messages.slice(-16).map(function(m){
+    var apiMessages = messages.slice(-10).map(function(m){
       return { role: m.role, content: m.content + (m.imageUrl ? '\n[Image attached: ' + m.imageUrl + ']' : '') };
     });
 
     var res = await fetch(AI_API + '/api/ai/chat', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: await authHeaders(),
       body: JSON.stringify({
-        userId: userId,
         messages: apiMessages,
         projectContext: {
           html: projectContext ? (projectContext.html || '') : '',
@@ -547,11 +557,13 @@ async function send(text){
     removeTyping();
 
     if (!res.ok){
+      if (res.status === 401){
+        addMessage({ role: 'assistant', content: 'Your sign-in has expired. Please sign in again.' });
+        return;
+      }
       if (json.upgrade){
         kumgTrack('ai_hit_limit', { reason: json.reason });
-        addMessage({ role: 'assistant', content: json.reason === 'images'
-          ? 'You have reached the 50 AI images/day limit on the Free plan. Upgrade to Pro for unlimited images.'
-          : 'You have reached the 250 AI messages/day limit on the Free plan. Upgrade to Pro for unlimited messages.' });
+        addMessage({ role: 'assistant', content: json.error });
       } else {
         addMessage({ role: 'assistant', content: 'Error: ' + (json.error || 'Something went wrong.') });
       }
@@ -559,7 +571,7 @@ async function send(text){
     }
 
     addMessage({ role: 'assistant', content: json.reply });
-    refreshUsage();
+    if (json.usage) showUsage(json.usage); else refreshUsage();
   } catch(err){
     removeTyping();
     addMessage({ role: 'assistant', content: 'Network error. Check your internet and try again.' });

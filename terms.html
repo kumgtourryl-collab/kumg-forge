@@ -28,6 +28,10 @@
   .legal-body a{color:var(--green)}
   .legal-body strong{color:var(--mint);font-weight:700}
   .updated{font-size:12px;color:var(--muted);margin-bottom:26px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .lt{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:13px}
+  .lt th,.lt td{border:1px solid var(--line);padding:7px 8px;text-align:left;color:var(--muted);vertical-align:top}
+  .lt th{color:var(--mint);font-weight:700}
+  .lt td:first-child{color:var(--mint)}
 </style>
 </head>
 <body>
@@ -46,9 +50,11 @@
 
 <main class="container legal-body" style="max-width:640px">
   <h1 class="page-title">Terms of Service</h1>
-  <p class="updated">Last updated: 2 October 2026</p>
+  <p class="updated">Last updated: 4 December 2026</p>
 
   <p>Welcome to KUMG. By creating an account or using the app, you agree to these terms. If you do not agree, please do not use KUMG.</p>
+
+  <p><strong>Plan changes:</strong> new plan limits start on <strong>3 January 2027</strong> (00:00 Zimbabwe time). Section 6 explains what changes. We are telling you more than 30 days ahead.</p>
 
   <h2>1. Who we are</h2>
   <p>KUMG is a mobile-first web studio built in Zimbabwe. It lets you build websites, open online shops, generate content with AI, chat with shop owners, and earn from sponsored content — all from your phone.</p>
@@ -74,42 +80,61 @@
     <li>Spam or send unsolicited WhatsApp messages through TouRryl Store.</li>
     <li>Use automated tools (bots, scripts) to inflate referrals, tap rewards, or AI usage.</li>
     <li>Attempt to break, hack, or reverse-engineer KUMG or its servers.</li>
+    <li>Use KUMG Run to attack other systems, mine cryptocurrency, or run code meant to harm others or to get around the limits.</li>
   </ul>
   <p>We may remove any content that violates these rules and suspend the account that published it.</p>
 
-  <h2>5. Free plan and Pro plan</h2>
+  <h2>5. Plans</h2>
+  <p>KUMG has three plans. Prices are in US dollars per month.</p>
+  <table class="lt">
+    <tr><th></th><th>Free</th><th>Pro $5</th><th>Ultra $15</th></tr>
+    <tr><td>Published websites</td><td>1</td><td>5</td><td>20</td></tr>
+    <tr><td>TouRryl Store shops</td><td>1</td><td>Unlimited</td><td>Unlimited</td></tr>
+    <tr><td>Products per shop</td><td>5</td><td>Unlimited</td><td>Unlimited</td></tr>
+    <tr><td>AI messages</td><td>20 a day</td><td>1,500 a month</td><td>5,000 a month</td></tr>
+    <tr><td>KUMG Run (Java, Swift, Visual Basic) runs</td><td>15 a day</td><td>150 a day</td><td>600 a day</td></tr>
+    <tr><td>Most runs per minute</td><td>4</td><td>12</td><td>30</td></tr>
+    <tr><td>Biggest program</td><td>20 KB</td><td>64 KB</td><td>128 KB</td></tr>
+    <tr><td>Run time / memory per run</td><td>5 s / 128 MB</td><td>10 s / 256 MB</td><td>15 s / 512 MB</td></tr>
+  </table>
+  <p>The table shows the limits that apply from 3 January 2027. AI images count as AI messages. All plans include the editor, the templates, JavaScript and Python in the browser, and earnings from KUMG Tap. Uploaded files can be up to 5 MB each on every plan.</p>
+  <p>Plan features and limits may change. We will tell you before we reduce anything you use (see section 6 and section 19).</p>
 
-  <h3>Free plan</h3>
+  <h2>6. What changes on 3 January 2027</h2>
+  <p>Until <strong>3 January 2027 at 00:00</strong> (Zimbabwe time, UTC+2) the current rules stay as they are:</p>
   <ul>
-    <li>1 published website</li>
-    <li>1 TouRryl Store shop with up to 5 products</li>
-    <li>250 AI messages per day</li>
-    <li>50 AI image generations per day</li>
-    <li>Access to all templates and tools</li>
-    <li>Earnings from KUMG Tap sponsored cards</li>
+    <li><strong>Free:</strong> 250 AI messages and 50 AI images a day, 1 published website, 1 shop with 5 products.</li>
+    <li><strong>Pro and Ultra:</strong> unlimited published websites and unlimited AI.</li>
+  </ul>
+  <p>From that moment the table in section 5 applies. In short: Free AI drops to 20 messages a day, Pro gets 5 websites and 1,500 AI messages a month, Ultra gets 20 websites and 5,000 AI messages a month. Your first monthly AI allowance counts from 3 January 2027, so messages you sent before then do not count against it. If you are on Pro or Ultra and the new limits do not suit you, email us before 3 January 2027 and we will talk it through.</p>
+
+  <h2>7. Limits and fair use</h2>
+  <ul>
+    <li>Daily limits reset at midnight UTC (2:00 AM in Zimbabwe). Monthly limits reset on the 1st of each month, UTC.</li>
+    <li>On any plan you can send up to 10 AI messages a minute. One AI message can be up to 4,000 characters, and the AI reads the latest 10 messages of a chat when it replies.</li>
+    <li>Limits are checked by our servers. If you reach one, the app tells you and you can try again when it resets or move to a bigger plan.</li>
+    <li>We may slow, pause or refuse requests that look like abuse, such as bots, scripts, or many requests from one connection in a short time.</li>
   </ul>
 
-  <h3>Pro plan — $5 / month</h3>
+  <h2>8. KUMG Run</h2>
+  <p>KUMG Run runs your Java, Swift and Visual Basic code. JavaScript and Python run inside your own browser instead and are not sent to our servers.</p>
   <ul>
-    <li>Unlimited published websites</li>
-    <li>Unlimited shops and products</li>
-    <li>Unlimited AI messages and images</li>
-    <li>Priority AI response queue</li>
-    <li>All current and future features</li>
+    <li>Code you run with KUMG Run is sent to a code-running service that compiles and runs it, then we show you the output. We do not keep your code or its output. We keep a short log of each run (language, time, how long it took, and whether it worked) to apply the limits.</li>
+    <li>Runs have time, memory and size limits by plan (section 5). Programs that go over are stopped.</li>
+    <li>Do not put passwords, keys or other people's personal data in code you run. Treat it like any online tool.</li>
+    <li>KUMG Run is a learning and practice tool. It is not meant for heavy computing, and we may change or pause it at any time.</li>
   </ul>
 
-  <p>Plan features may change over time. We will notify you before removing any feature you actively use.</p>
-
-  <h2>6. Payments</h2>
+  <h2>9. Payments</h2>
   <ul>
-    <li>Pro upgrades are made via EcoCash (manual confirmation) or Paynow. Both are processed in Zimbabwe.</li>
+    <li>Pro ($5 per month) and Ultra ($15 per month) are paid in US dollars in advance, via EcoCash (manual confirmation). You send the payment, submit the confirmation in the app, and we switch your plan after we check it, usually within minutes.</li>
     <li>We never store your card number, PIN, or mobile money credentials.</li>
-    <li>Pro upgrades do not auto-renew. You will not be charged again unless you choose to upgrade again.</li>
+    <li>Paid plans do not auto-renew. You will not be charged again unless you choose to pay again. A paid plan stays active until it is changed. We may change or end a paid plan with at least 30 days' notice, or straight away if the account breaks these terms.</li>
     <li>Payments are non-refundable unless required by Zimbabwean law.</li>
     <li>You are responsible for any taxes owed on your earnings from KUMG Tap, referrals, or your shop sales.</li>
   </ul>
 
-  <h2>7. KUMG Tap — how you earn</h2>
+  <h2>10. KUMG Tap — how you earn</h2>
   <p>KUMG Tap shows sponsored cards from local businesses on your dashboard. You get paid to view them.</p>
   <ul>
     <li>When you tap a sponsored card, the business pays KUMG a small amount. Part of it lands in your KUMG Wallet. KUMG keeps the rest to run the app — hosting, AI, payments.</li>
@@ -119,23 +144,23 @@
     <li>We reserve the right to void earnings obtained through automation, bots, or coordinated abuse.</li>
   </ul>
 
-  <h2>8. KUMG Wallet — your balance</h2>
+  <h2>11. KUMG Wallet — your balance</h2>
   <ul>
-    <li>Your wallet balance can be redeemed for Pro or cashed out via EcoCash.</li>
+    <li>Your wallet balance can be redeemed for Pro ($5.00) or cashed out via EcoCash. Pro redeemed from your wallet has no expiry date.</li>
     <li><strong>Minimum cash-out is $5.00 USD.</strong></li>
     <li>Cash-out requests are reviewed within 24 hours. We may ask for verification if we suspect abuse.</li>
     <li>If a cash-out is rejected, your wallet balance is refunded in full.</li>
     <li>Rejected cash-outs are reversible. Approved ones are not.</li>
   </ul>
 
-  <h2>9. KUMG Invite — referral rewards</h2>
+  <h2>12. KUMG Invite — referral rewards</h2>
   <ul>
     <li>Every user has a referral code. When a friend signs up using your code and creates their first project, you receive <strong>$0.50</strong> in your wallet.</li>
     <li>Referral rewards are one-time per invited friend.</li>
     <li>Referrals created through fake accounts, bots, or coordinated abuse will be voided and may lead to suspension.</li>
   </ul>
 
-  <h2>10. TouRryl Store</h2>
+  <h2>13. TouRryl Store</h2>
   <p>TouRryl Store lets you sell products through a public page and take orders on WhatsApp. You are solely responsible for:</p>
   <ul>
     <li>Delivering the products you list</li>
@@ -145,38 +170,43 @@
   </ul>
   <p>KUMG does not process shop payments. We provide the listing page and the WhatsApp order flow only.</p>
 
-  <h2>11. KUMG AI</h2>
+  <h2>14. KUMG AI</h2>
   <p>KUMG AI is powered by third-party AI models. By using it, you understand:</p>
   <ul>
     <li>AI outputs may be incorrect, incomplete, or biased. Do not rely on KUMG AI for legal, medical, financial, or safety-critical advice.</li>
     <li>Do not use AI to generate illegal content, malware, or content that harms others.</li>
-    <li>Your prompts and the AI's replies are stored in your account for history and to enforce daily limits.</li>
+    <li>Your messages and the AI's replies are saved in your account so you can see your history and so we can apply your limits. You can delete your history from the AI page.</li>
+    <li>Your messages, and any project or shop details you send with them, are sent to our AI provider to produce a reply. Do not include secrets or other people's private information.</li>
+    <li>Image requests create a link to a third-party image service, which receives your image description when the picture loads.</li>
+    <li>Limits are in sections 5 and 7. Images count as AI messages.</li>
   </ul>
 
-  <h2>12. Chat between users</h2>
+  <h2>15. Chat between users</h2>
   <p>Chat is intended for conversations about shops and products. We do not read your messages, but we do monitor for abuse patterns. Harassment, spam, and unsolicited messages may result in suspension.</p>
 
-  <h2>13. Availability</h2>
+  <h2>16. Availability</h2>
   <p>We aim to keep KUMG running smoothly, but we do not guarantee 100% uptime. Features may change, be added, or be removed. Planned maintenance will be announced in the app where possible.</p>
+  <p>To protect the service we may pause or limit features. For example, KUMG AI can be paused for everyone until midnight UTC if its daily cost reaches a set amount, and the total number of KUMG Run runs across all users each day is capped.</p>
 
-  <h2>14. Termination</h2>
-  <p>You can delete your account at any time from the Settings page. When you delete your account, we delete your personal data as described in the Privacy Policy. We may suspend or terminate accounts that violate these terms or harm other users.</p>
+  <h2>17. Ending your account</h2>
+  <p>You can stop using KUMG at any time. To delete your account, email us from the address you signed up with. We delete your personal data as described in the Privacy Policy. You can delete your projects, shops, products, chats and AI history yourself at any time.</p>
+  <p>We may suspend or end accounts that break these terms or harm other users.</p>
 
-  <h2>15. Liability</h2>
+  <h2>18. Liability</h2>
   <p>KUMG is provided "as is". To the maximum extent permitted by Zimbabwean law, we are not liable for:</p>
   <ul>
     <li>Loss of content, revenue, or business resulting from downtime</li>
     <li>Damage caused by content published by other users</li>
-    <li>Issues arising from third-party services (Supabase, Render, Groq, Paynow, GitHub)</li>
+    <li>Issues arising from third-party services (Supabase, Render, Groq, the code-run service, jsDelivr, GitHub)</li>
   </ul>
 
-  <h2>16. Changes</h2>
-  <p>We may update these terms. Significant changes will be announced inside the app. Continued use after an update means you accept the new terms.</p>
+  <h2>19. Changes</h2>
+  <p>We may update these terms. If a change reduces what you get (such as a lower limit or a higher price), we will tell you inside the app and by email at least 30 days before it starts. Other changes are announced inside the app. Using KUMG after a change starts means you accept the new terms. If you do not accept them, you can stop using KUMG and ask us to delete your account.</p>
 
-  <h2>17. Governing law</h2>
+  <h2>20. Governing law</h2>
   <p>These terms are governed by the laws of the Republic of Zimbabwe.</p>
 
-  <h2>18. Contact</h2>
+  <h2>21. Contact</h2>
   <p>Questions? Email <a href="mailto:kumgtourryl@gmail.com">kumgtourryl@gmail.com</a></p>
 </main>
 

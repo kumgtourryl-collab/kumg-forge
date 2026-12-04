@@ -4,6 +4,12 @@ const PUBLISH_API = 'https://kumg-forge.onrender.com';
 let project = null;
 let userId = null;
 
+async function authHeaders(){
+  const { data } = await db.auth.getSession();
+  const token = data.session && data.session.access_token;
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (token || '') };
+}
+
 const projNameEl  = document.getElementById('projName');
 const subInput    = document.getElementById('subInput');
 const statusLine  = document.getElementById('statusLine');
@@ -87,14 +93,14 @@ publishBtn.addEventListener('click', async () => {
   try {
     const res = await fetch(PUBLISH_API + '/api/publish', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId: project.id, subdomain: sub, userId })
+      headers: await authHeaders(),
+      body: JSON.stringify({ projectId: project.id, subdomain: sub })
     });
     const json = await res.json();
 
     if (!res.ok){
       if (json.upgrade){
-        setStatus('Free plan allows 1 published site. Upgrade to Pro.', 'err');
+        setStatus(json.error || 'Upgrade to publish more sites.', 'err');
         if (typeof kumgTrack === 'function'){
           kumgTrack('publish_blocked_free_plan');
         }
@@ -142,8 +148,8 @@ unpublishBtn.addEventListener('click', async () => {
   try {
     const res = await fetch(PUBLISH_API + '/api/unpublish', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId: project.id, userId })
+      headers: await authHeaders(),
+      body: JSON.stringify({ projectId: project.id })
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed');

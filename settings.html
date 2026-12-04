@@ -108,8 +108,8 @@
 
   <div class="plan-card" id="planCard">
     <h3>Free plan</h3>
-    <p>1 published site · 1 shop · 5 products · 250 AI messages/day · 50 AI images/day</p>
-    <button class="btn btn-block" id="upgradeBtn">Upgrade to Pro — $5/mo</button>
+    <p>1 published site · 1 shop · 5 products · AI messages every day</p>
+    <button class="btn btn-block" id="upgradeBtn">See Pro and Ultra plans</button>
     <p id="paynowMsg" style="font-size:12px;color:#E8F5EE;margin-top:8px;text-align:center;opacity:.85"></p>
   </div>
 
@@ -226,13 +226,24 @@ langSelect.addEventListener('change', function(){
   if (profile){
     document.getElementById('userVal').textContent = profile.username || '—';
     const plan = profile.plan || 'free';
-    document.getElementById('planVal').textContent = plan === 'pro' ? 'Pro' : 'Free';
+    const tier = plan === 'studio' ? 'ultra' : plan;
+    document.getElementById('planVal').textContent = tier === 'ultra' ? 'Ultra' : (tier === 'pro' ? 'Pro' : 'Free');
 
-    if (plan === 'pro'){
-      document.getElementById('planCard').innerHTML = `
-        <h3>Pro plan</h3>
-        <p>Unlimited sites · unlimited shops · unlimited products · unlimited AI</p>
-      `;
+    const early = Date.now() < Date.parse('2027-01-02T22:00:00Z'); // limits change on 3 January 2027
+    const planText = {
+      free: early ? '1 published site · 1 shop · 5 products · 250 AI messages/day · 50 AI images/day'
+                  : '1 published site · 1 shop · 5 products · 20 AI messages/day',
+      pro: early ? 'Unlimited sites and AI until 3 January 2027, then 5 sites · 1,500 AI messages/month · unlimited shops and products'
+                 : '5 published sites · 1,500 AI messages/month · unlimited shops and products',
+      ultra: early ? 'Unlimited sites and AI until 3 January 2027, then 20 sites · 5,000 AI messages/month · unlimited shops and products'
+                   : '20 published sites · 5,000 AI messages/month · unlimited shops and products'
+    };
+    document.querySelector('#planCard h3').textContent = (tier === 'ultra' ? 'Ultra' : (tier === 'pro' ? 'Pro' : 'Free')) + ' plan';
+    document.querySelector('#planCard p').textContent = planText[tier] || planText.free;
+    const upBtn = document.getElementById('upgradeBtn');
+    if (upBtn){
+      if (tier === 'ultra') upBtn.style.display = 'none';
+      else if (tier === 'pro') upBtn.textContent = 'Upgrade to Ultra';
     }
   }
 
@@ -246,9 +257,9 @@ langSelect.addEventListener('change', function(){
         .select('plan')
         .eq('id', user.id)
         .maybeSingle();
-      if (p && p.plan === 'pro'){
+      if (p && (p.plan === 'pro' || p.plan === 'ultra' || p.plan === 'studio')){
         if (msgEl){
-          msgEl.textContent = 'You are now Pro. Enjoy!';
+          msgEl.textContent = 'Your plan is active. Enjoy!';
           msgEl.style.color = '#B5F5D5';
         }
         return;

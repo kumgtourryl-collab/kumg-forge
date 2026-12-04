@@ -48,7 +48,7 @@
 
 <main class="container legal-body" style="max-width:640px">
   <h1 class="page-title">Privacy Policy</h1>
-  <p class="updated">Last updated: 2 October 2026</p>
+  <p class="updated">Last updated: 4 December 2026</p>
 
   <p>This policy explains what we collect, why, and how you control it. We keep it simple and honest. If something is unclear, email us and we will explain.</p>
 
@@ -69,15 +69,16 @@
     <li>Projects — the HTML, CSS, and JavaScript you write</li>
     <li>Shop data — shop name, tagline, products, prices, delivery notes</li>
     <li>Uploaded files — avatars, shop logos, product photos, chat attachments</li>
-    <li>AI chats — your prompts and the AI's replies</li>
+    <li>AI chats — your prompts and the AI's replies, and the descriptions you give when you ask for AI images</li>
     <li>Chat messages between you and other KUMG users</li>
   </ul>
 
   <h3>Activity data</h3>
   <ul>
     <li>Which sponsored cards you tap (to credit your wallet)</li>
-    <li>When you use AI and how many messages you've sent today (to enforce limits)</li>
-    <li>Payment references when you upgrade to Pro</li>
+    <li>When you use AI and how many messages you have sent (to enforce limits)</li>
+    <li>A log of each Java, Swift or Visual Basic run you make with KUMG Run: language, time, how long it took, and whether it worked. We do not log your code or its output.</li>
+    <li>Payment records when you upgrade: the plan, amount, the EcoCash number you sent from, your reference and note, and the status</li>
     <li>Basic feature usage events — which pages you open and which actions you take — so we can improve the app</li>
     <li>Referral activity — who you invited and whether they created their first project</li>
   </ul>
@@ -120,23 +121,26 @@
     <li>Your referral history (who you invited)</li>
   </ul>
 
-  <p>Site administrators can see aggregate counts and, for support purposes, your email and username. Admins cannot read your chat messages, wallet balance, unpublished projects, or AI conversation history.</p>
+  <p>The admin pages show site administrators aggregate counts and, for support, your email, username and plan, and they review payment confirmations and cash-out requests. The admin pages do not show chat messages, wallet balances, unpublished projects, or AI conversations. The person who runs the database can technically reach stored data, and only does so for support, security, or legal reasons.</p>
 
   <h2>4. Where your data lives</h2>
   <ul>
     <li><strong>Authentication, database, files:</strong> Supabase (EU region)</li>
     <li><strong>Backend API:</strong> Render (EU region)</li>
     <li><strong>Frontend hosting:</strong> GitHub Pages</li>
-    <li><strong>AI processing:</strong> Groq — your prompts are sent to their API for a reply and are not retained by Groq beyond the request</li>
-    <li><strong>Image generation:</strong> Pollinations.ai — your prompt is sent to their service to generate the image</li>
-    <li><strong>Video suggestions:</strong> Pexels — we link to their search results</li>
-    <li><strong>Payments:</strong> Paynow (Zimbabwe) and manual EcoCash confirmation</li>
+    <li><strong>Code libraries:</strong> jsDelivr, a content delivery network. Your browser downloads libraries from it, including the Python runtime, so it can see your IP address like any website you visit.</li>
+    <li><strong>AI processing:</strong> Groq. Your messages, and any project or shop details sent with them, go to their API for a reply and are handled under Groq's own terms and privacy policy.</li>
+    <li><strong>Image generation:</strong> Pollinations.ai. When an AI image loads, your image description is sent to their service.</li>
+    <li><strong>Video suggestions:</strong> Pexels. We link to their search results.</li>
+    <li><strong>Running Java, Swift and Visual Basic:</strong> a code-running service (a Judge0-compatible service we choose and may change). It receives the code and input you run. JavaScript and Python run in your browser and are not sent to us.</li>
+    <li><strong>WhatsApp:</strong> when you or a customer tap a WhatsApp link, WhatsApp handles that chat.</li>
+    <li><strong>Payments:</strong> manual EcoCash confirmation. You send the money from your own EcoCash account and we never see your PIN</li>
   </ul>
 
   <h2>5. How KUMG earns</h2>
   <p>KUMG is a real business. We keep the lights on through a few clear ways:</p>
   <ul>
-    <li><strong>Pro subscriptions.</strong> $5/month for unlimited everything.</li>
+    <li><strong>Paid plans.</strong> Pro ($5/month) and Ultra ($15/month), with higher limits than the Free plan.</li>
     <li><strong>KUMG Tap.</strong> Sponsored cards from local businesses appear on your dashboard. When you tap them, you earn wallet credit and KUMG earns a share to run the app.</li>
     <li><strong>Future features.</strong> Paid tools and services we're building.</li>
   </ul>
@@ -144,13 +148,14 @@
 
   <h2>6. How long we keep your data</h2>
   <ul>
-    <li>Account and content data is kept until you delete your account.</li>
-    <li>AI chat history and image logs are kept for the life of your account, so you can review past conversations.</li>
+    <li>Account and content data is kept until you delete your account or ask us to.</li>
+    <li>AI chat history and image requests are kept until you delete them (AI page, menu) or your account is deleted.</li>
     <li>Chat messages are kept for the life of your account or until you or the other participant delete the chat.</li>
+    <li>KUMG Run logs (no code) are kept for up to 90 days, because they are only needed to apply daily limits.</li>
     <li>Payment records are kept for 5 years, as required by Zimbabwean financial regulations.</li>
     <li>Referral records are kept for the life of your account.</li>
-    <li>Basic usage events are kept for 12 months and then deleted.</li>
-    <li>When you delete your account, personal data is removed within 30 days. Aggregated anonymous data is kept.</li>
+    <li>Basic usage events are kept for up to 12 months and then deleted.</li>
+    <li>To delete your account, email us from your signup address. We remove your personal data within 30 days. Aggregated anonymous data is kept.</li>
   </ul>
 
   <h2>7. Cookies and local storage</h2>
@@ -162,7 +167,7 @@
     <li>You can download your projects from the editor (Download HTML / ZIP).</li>
     <li>You can delete any project, shop, product, chat, or AI conversation yourself.</li>
     <li>You can remove your avatar from the Profile page.</li>
-    <li>You can delete your entire account from Settings. This removes all your personal data as described in section 6.</li>
+    <li>You can ask us to delete your entire account by email. This removes your personal data as described in section 6.</li>
     <li>You can email us for a copy of your data.</li>
   </ul>
 
@@ -173,7 +178,7 @@
   <p>Passwords are hashed. All data travels over HTTPS. Our database uses row-level security so each user can only access their own data. However, no system is perfectly secure — protect your password and log out on shared devices.</p>
 
   <h2>11. Changes to this policy</h2>
-  <p>If we make significant changes, we will notify you inside the app before they take effect. Continued use after that means you accept the updated policy.</p>
+  <p>If we make significant changes, we will notify you inside the app before they take effect, and by email at least 30 days ahead if they reduce your privacy. Continued use after that means you accept the updated policy.</p>
 
   <h2>12. Contact</h2>
   <p>Questions, data requests, or complaints? Email <a href="mailto:kumgtourryl@gmail.com">kumgtourryl@gmail.com</a>. We respond within 5 working days.</p>

@@ -311,24 +311,25 @@ function render(list){
       var action = btn.dataset.action;
 
       if (action === 'approve'){
-        if (!confirm('Approve this payment and upgrade the user to Pro?')) return;
+        if (!confirm('Approve this payment and upgrade the user to the plan they paid for?')) return;
         btn.disabled = true; btn.textContent = 'Approving…';
 
-        var payment = await db.from('manual_payments').select('user_id').eq('id', id).single();
+        var payment = await db.from('manual_payments').select('user_id, plan').eq('id', id).single();
         if (payment.error || !payment.data){
           toast('Could not load payment');
           btn.disabled = false; btn.textContent = 'Approve & upgrade';
           return;
         }
 
-        await db.from('profiles').update({ plan: 'pro' }).eq('id', payment.data.user_id);
+        var paidPlan = payment.data.plan === 'ultra' ? 'ultra' : 'pro';
+        await db.from('profiles').update({ plan: paidPlan }).eq('id', payment.data.user_id);
         await db.from('manual_payments').update({
           status: 'approved',
           reviewed_at: new Date().toISOString(),
           reviewed_by: adminId
         }).eq('id', id);
 
-        toast('User upgraded to Pro');
+        toast('User upgraded to ' + (paidPlan === 'ultra' ? 'Ultra' : 'Pro'));
         load();
         return;
       }

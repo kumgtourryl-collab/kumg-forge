@@ -471,9 +471,9 @@ async function init(){
     setAvatar(null, (displayName[0] || '?').toUpperCase());
   }
 
-  if (profile.plan === 'pro'){
+  if (profile.plan === 'pro' || profile.plan === 'ultra' || profile.plan === 'studio'){
     var pill = document.getElementById('planPill');
-    pill.textContent = 'Pro';
+    pill.textContent = profile.plan === 'pro' ? 'Pro' : 'Ultra';
     pill.classList.remove('free');
   }
 

@@ -594,7 +594,8 @@ document.getElementById('codeCreateBtn').addEventListener('click', async functio
     }
   }
 
-  if (profile?.plan === 'pro'){
+  if (profile?.plan === 'pro' || profile?.plan === 'ultra' || profile?.plan === 'studio'){
+    document.getElementById('proPill').textContent = profile.plan === 'pro' ? 'Pro' : 'Ultra';
     document.getElementById('proPill').style.display = 'inline-block';
   }
 

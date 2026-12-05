@@ -68,6 +68,22 @@
     <label for="tagline">Tagline</label>
     <input id="tagline" type="text" placeholder="e.g. Quality clothes, fair prices" maxlength="90">
 
+    <label for="category">Category</label>
+    <select id="category">
+      <option value="">Pick one…</option>
+      <option value="food">Food &amp; drinks</option>
+      <option value="fashion">Fashion &amp; beauty</option>
+      <option value="tech">Tech &amp; electronics</option>
+      <option value="services">Services</option>
+      <option value="education">Education</option>
+      <option value="health">Health</option>
+      <option value="home">Home &amp; garden</option>
+      <option value="other">Other</option>
+    </select>
+
+    <label for="city">City or town</label>
+    <input id="city" type="text" placeholder="e.g. Harare" maxlength="60">
+
     <label for="slug">Shop link</label>
     <input id="slug" type="text" placeholder="mama-chido" maxlength="40" autocapitalize="off" autocorrect="off">
     <p style="font-size:12px;color:var(--muted);margin:6px 0 0">
@@ -124,6 +140,8 @@ const slugEl = document.getElementById('slug');
 const whatsappEl = document.getElementById('whatsapp');
 const ecocashEl = document.getElementById('ecocash');
 const deliveryEl = document.getElementById('delivery');
+const categoryEl = document.getElementById('category');
+const cityEl = document.getElementById('city');
 const pageTitle = document.getElementById('pageTitle');
 const slugPreview = document.getElementById('slugPreview');
 const themeRow = document.getElementById('themeRow');
@@ -202,6 +220,8 @@ async function loadShop(){
   whatsappEl.value = data.whatsapp || '';
   ecocashEl.value = data.ecocash || '';
   deliveryEl.value = data.delivery_info || '';
+  categoryEl.value = data.category || '';
+  cityEl.value = data.city || '';
   currentLogoUrl = data.logo_url || null;
   selectedTheme = data.theme || 'green';
   slugPreview.textContent = data.slug || 'your-shop';
@@ -233,6 +253,8 @@ async function save(publish){
     whatsapp: whatsapp,
     ecocash: ecocashEl.value.trim(),
     delivery_info: deliveryEl.value.trim(),
+    category: categoryEl.value || null,
+    city: cityEl.value.trim().slice(0, 60) || null,
     theme: selectedTheme,
     logo_url: currentLogoUrl,
     is_published: !!publish

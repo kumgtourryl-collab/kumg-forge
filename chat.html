@@ -89,6 +89,15 @@
   <h1 class="page-title">Chats</h1>
   <p class="page-sub">Conversations with shop owners and customers.</p>
 
+  <button class="btn btn-block" id="newChatBtn" style="margin-bottom:12px">+ New chat</button>
+  <div id="newChat" style="display:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px">
+    <label for="findName" style="font-size:12.5px;color:var(--muted);font-weight:700">Find a friend or customer by username</label>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <input id="findName" type="text" maxlength="40" placeholder="username" autocapitalize="none" autocomplete="off" style="flex:1">
+      <button class="btn" id="findBtn" type="button">Find</button>
+    </div>
+    <div id="findResult" style="margin-top:10px;font-size:13.5px"></div>
+  </div>
   <div id="list">
     <p style="color:var(--muted);text-align:center;padding:40px 20px;font-size:13.5px">Loading…</p>
   </div>
@@ -142,85 +151,59 @@ function timeAgo(iso){
 
 async function load(){
   const listEl = document.getElementById('list');
-
-  // Get chats where I'm a participant
-  const result = await db
-    .from('chats')
-    .select('id, participant_a, participant_b, shop_id, last_message_at, last_message_preview')
-    .or('participant_a.eq.' + userId + ',participant_b.eq.' + userId)
-    .order('last_message_at', { ascending: false });
-
+  const result = await db.rpc('my_chats');
   if (result.error){
     listEl.innerHTML = '<p style="color:var(--muted);text-align:center;padding:40px">Could not load chats.</p>';
     return;
   }
-
   const chats = result.data || [];
   if (!chats.length){
     listEl.innerHTML =
       '<div class="empty" style="text-align:center;padding:40px 20px;color:var(--muted)">' +
       '<h3 style="color:var(--mint);margin:0 0 8px">No chats yet</h3>' +
-      '<p style="font-size:13.5px;line-height:1.5;margin:0 0 20px">Visit a shop and tap "Chat with shop" to start a conversation.</p>' +
+      '<p style="font-size:13.5px;line-height:1.5;margin:0 0 20px">Tap "New chat" to message a friend by username, or open a shop and tap "Chat on KUMG".</p>' +
       '<a href="discover.html" style="display:inline-block;background:var(--green);color:#04140C;padding:12px 20px;border-radius:12px;font-weight:800;text-decoration:none;font-size:14px">Browse shops</a>' +
       '</div>';
     return;
   }
-
-  // Collect other participants + shops
-  const otherIds = [...new Set(chats.map(c => c.participant_a === userId ? c.participant_b : c.participant_a))];
-  const shopIds = [...new Set(chats.map(c => c.shop_id).filter(Boolean))];
-
-  const [profilesRes, shopsRes] = await Promise.all([
-    db.from('profiles').select('id, username, email, avatar_url').in('id', otherIds),
-    shopIds.length ? db.from('shops').select('id, name').in('id', shopIds) : Promise.resolve({ data: [] })
-  ]);
-
-  const profilesMap = {};
-  (profilesRes.data || []).forEach(p => profilesMap[p.id] = p);
-  const shopsMap = {};
-  (shopsRes.data || []).forEach(s => shopsMap[s.id] = s);
-
-  // Unread count per chat
-  const unreadRes = await db
-    .from('chat_messages')
-    .select('chat_id')
-    .in('chat_id', chats.map(c => c.id))
-    .neq('sender_id', userId)
-    .is('read_at', null);
-
-  const unreadMap = {};
-  (unreadRes.data || []).forEach(m => {
-    unreadMap[m.chat_id] = (unreadMap[m.chat_id] || 0) + 1;
-  });
-
-  listEl.innerHTML = chats.map(c => {
-    const otherId = c.participant_a === userId ? c.participant_b : c.participant_a;
-    const other = profilesMap[otherId];
-    const shop = c.shop_id ? shopsMap[c.shop_id] : null;
-    const initial = ((other?.username || other?.email || '?')[0]).toUpperCase();
-    const avatar = other?.avatar_url
-      ? '<img src="' + esc(other.avatar_url) + '" alt="">'
-      : initial;
-    const unread = unreadMap[c.id] || 0;
-
-    return `
-      <a class="chat-row ${unread ? 'unread' : ''}" href="chat-view.html?id=${c.id}">
-        <div class="chat-avatar">${avatar}</div>
-        <div class="chat-info">
-          <div class="nm">
-            ${esc(other?.username || other?.email || 'Unknown')}
-            ${shop ? '<span class="shop-tag">· ' + esc(shop.name) + '</span>' : ''}
-          </div>
-          <div class="preview">${esc(c.last_message_preview || 'Start the conversation')}</div>
-        </div>
-        <div class="chat-meta">
-          <span class="time">${timeAgo(c.last_message_at)}</span>
-          ${unread ? '<span class="badge">' + unread + '</span>' : ''}
-        </div>
-      </a>
-    `;
+  listEl.innerHTML = chats.map(function(c){
+    const initial = ((c.other_name || '?')[0]).toUpperCase();
+    const avatar = c.other_avatar ? '<img src="' + esc(c.other_avatar) + '" alt="">' : esc(initial);
+    const unread = c.unread || 0;
+    return '<a class="chat-row ' + (unread ? 'unread' : '') + '" href="chat-view.html?id=' + esc(c.id) + '">' +
+      '<div class="chat-avatar">' + avatar + '</div>' +
+      '<div class="chat-info"><div class="nm">' + esc(c.other_name) +
+      (c.shop_name ? '<span class="shop-tag">· ' + esc(c.shop_name) + '</span>' : '') + '</div>' +
+      '<div class="preview">' + esc(c.last_message_preview || 'Start the conversation') + '</div></div>' +
+      '<div class="chat-meta"><span class="time">' + timeAgo(c.last_message_at) + '</span>' +
+      (unread ? '<span class="badge">' + unread + '</span>' : '') + '</div></a>';
   }).join('');
 }
+
+const newChatEl = document.getElementById('newChat');
+document.getElementById('newChatBtn').addEventListener('click', function(){
+  newChatEl.style.display = newChatEl.style.display === 'none' ? 'block' : 'none';
+  if (newChatEl.style.display === 'block') document.getElementById('findName').focus();
+});
+async function findUser(){
+  const name = document.getElementById('findName').value.trim();
+  const out = document.getElementById('findResult');
+  if (!name){ return; }
+  out.textContent = 'Searching…';
+  const r = await db.rpc('find_chat_user', { p_username: name });
+  const u = r.data && r.data[0];
+  if (r.error || !u){ out.textContent = 'No one with that username.'; return; }
+  out.innerHTML = '<div style="display:flex;align-items:center;gap:10px;justify-content:space-between"><b>' + esc(u.username) + '</b>' +
+    '<button class="btn" id="startBtn" type="button">Start chat</button></div><div id="startErr" style="color:#ff8a8a;margin-top:6px"></div>';
+  document.getElementById('startBtn').addEventListener('click', async function(){
+    this.disabled = true;
+    const s = await db.rpc('start_chat', { p_other: u.id });
+    if (s.error){ document.getElementById('startErr').textContent = s.error.message; this.disabled = false; return; }
+    location.href = 'chat-view.html?id=' + s.data;
+  });
+}
+document.getElementById('findBtn').addEventListener('click', findUser);
+document.getElementById('findName').addEventListener('keydown', function(e){ if (e.key === 'Enter') findUser(); });
 
 (async function(){
   var sess = await db.auth.getSession();
@@ -228,8 +211,8 @@ async function load(){
   userId = sess.data.session.user.id;
   load();
 
-  // Refresh list every 15s
-  setInterval(load, 15000);
+  // Refresh the list every 30s, only while the page is on screen
+  setInterval(function(){ if (!document.hidden) load(); }, 30000);
 })();
 </script>
 <script>

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Login and security — KUMG Forge</title>
+<script>
+(function(){
+  var t = localStorage.getItem('kumg_theme');
+  if (t === 'light') document.documentElement.setAttribute('data-theme','light');
+  var l = localStorage.getItem('kumg_lang') || 'en';
+  document.documentElement.setAttribute('lang', l);
+})();
+</script>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .card + .card{margin-top:14px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card .hint{font-size:12.5px;color:var(--muted);line-height:1.55;margin:0 0 12px}
+  .badge{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;margin-left:6px;vertical-align:middle}
+  .badge.on{background:var(--green);color:#04140C}
+  .badge.off{background:#3a2a10;color:#f5c26b}
+  .owner-box{background:#2A2208;border:1px solid #7A6520;color:#F5DEA0;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55;margin-bottom:14px;display:none}
+  .danger{border-color:#7a2a2a}
+  .btn-danger{background:#b3261e;color:#fff;border:0;border-radius:var(--radius);padding:13px 16px;font-weight:800;font-size:14px;cursor:pointer;width:100%}
+  .btn-danger:disabled{opacity:.5}
+  .qr{background:#fff;border-radius:12px;padding:10px;display:inline-block;margin:8px 0}
+  .qr img{width:190px;height:190px;display:block}
+  .secret{font-family:var(--mono);font-size:13px;word-break:break-all;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;user-select:all}
+  .msg{font-size:13px;margin-top:10px;min-height:18px;line-height:1.5}
+  .msg.err{color:#ff8a80}
+  .msg.ok{color:var(--green)}
+  .step-box{display:none;margin-top:12px}
+  label{display:block;margin-top:10px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a href="index.html" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none">
+      <div class="logo">K</div>
+      <div>KUMG <span class="accent">Forge</span></div>
+    </a>
+  </div>
+  <div class="actions">
+    <button class="btn-ghost" onclick="location.href='settings.html'" style="font-size:13px;padding:8px 12px">Back</button>
+  </div>
+</header>
+
+<main class="container" style="max-width:520px">
+  <h1 class="page-title">Login and security</h1>
+  <p class="page-sub" id="who">Keep your account safe.</p>
+
+  <div class="owner-box" id="ownerBox">
+    <strong>Owner account.</strong> This account controls payments, plans and other people's data. Turn on two-step verification below. Once it is on, your password alone can no longer open the admin pages.
+  </div>
+
+  <!-- Code gate: shown when an admin page sent you here -->
+  <div class="card" id="verifyCard" style="display:none">
+    <h3>Enter your 6-digit code</h3>
+    <p class="hint">Open your authenticator app and type the current code to continue.</p>
+    <input id="gateCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+    <button class="btn btn-block" id="gateBtn" style="margin-top:12px">Continue</button>
+    <p class="msg" id="gateMsg"></p>
+  </div>
+
+  <div class="card">
+    <h3>Confirm it's you</h3>
+    <p class="hint">For your safety we ask for your current password before any change below.</p>
+    <label for="curPass">Current password</label>
+    <input id="curPass" type="password" autocomplete="current-password" placeholder="Your current password">
+    <div id="curCodeWrap" style="display:none">
+      <label for="curCode">Authenticator code</label>
+      <input id="curCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Change password</h3>
+    <p class="hint">Use at least 8 characters. Other devices are signed out after you change it.</p>
+    <label for="newPass">New password</label>
+    <input id="newPass" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters">
+    <label for="newPass2">Repeat new password</label>
+    <input id="newPass2" type="password" autocomplete="new-password" minlength="8" placeholder="Repeat it">
+    <button class="btn btn-block" id="passBtn" style="margin-top:12px">Change password</button>
+    <p class="msg" id="passMsg"></p>
+  </div>
+
+  <div class="card">
+    <h3>Change email</h3>
+    <p class="hint">We send a confirmation link to your old and new address. The change happens after you confirm.</p>
+    <label for="newEmail">New email</label>
+    <input id="newEmail" type="email" autocomplete="email" placeholder="new@example.com">
+    <button class="btn btn-block" id="emailBtn" style="margin-top:12px">Change email</button>
+    <p class="msg" id="emailMsg"></p>
+  </div>
+
+  <div class="card">
+    <h3>Two-step verification <span class="badge off" id="mfaBadge">Off</span></h3>
+    <p class="hint">After your password, KUMG asks for a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy). A stolen password is then not enough.</p>
+    <button class="btn btn-block" id="mfaStart">Turn on</button>
+    <div class="step-box" id="mfaSetup">
+      <p class="hint">1. Scan this picture with your authenticator app, or type the key by hand.</p>
+      <div class="qr"><img id="mfaQr" alt="QR code"></div>
+      <div class="secret" id="mfaSecret"></div>
+      <label for="mfaCode">2. Type the 6-digit code it shows</label>
+      <input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+      <button class="btn btn-block" id="mfaConfirm" style="margin-top:12px">Confirm and turn on</button>
+    </div>
+    <div class="step-box" id="mfaOffBox">
+      <label for="mfaOffCode">Type a current code to turn it off</label>
+      <input id="mfaOffCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+      <button class="btn-ghost btn-block" id="mfaOffConfirm" style="margin-top:12px">Turn off</button>
+    </div>
+    <p class="msg" id="mfaMsg"></p>
+  </div>
+
+  <div class="card">
+    <h3>Sign out of all devices</h3>
+    <p class="hint">Use this if you lost your phone or think someone else signed in.</p>
+    <button class="btn-ghost btn-block" id="globalBtn">Sign out everywhere</button>
+    <p class="msg" id="globalMsg"></p>
+  </div>
+
+  <div class="card danger">
+    <h3>Delete my account</h3>
+    <p class="hint">This permanently removes your profile, projects, shops, products, chats and AI history, and frees your published site names. Payment records are kept as the Privacy Policy explains. You must first cash out or redeem any wallet balance. This cannot be undone.</p>
+    <label for="delText">Type DELETE to confirm</label>
+    <input id="delText" type="text" autocapitalize="characters" autocomplete="off" placeholder="DELETE">
+    <button class="btn-danger" id="delBtn" style="margin-top:12px">Delete my account</button>
+    <p class="msg" id="delMsg"></p>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/settings.js"></script>
+<script>
+const API = 'https://kumg-forge.onrender.com';
+let user = null, verified = [], isAdmin = false;
+const $ = id => document.getElementById(id);
+
+function say(id, text, kind){ const e = $(id); e.textContent = text || ''; e.className = 'msg' + (kind ? ' ' + kind : ''); }
+
+async function loadFactors(){
+  const { data } = await db.auth.mfa.listFactors();
+  verified = (data && data.totp) ? data.totp.filter(f => f.status === 'verified') : [];
+  const on = verified.length > 0;
+  $('mfaBadge').textContent = on ? 'On' : 'Off';
+  $('mfaBadge').className = 'badge ' + (on ? 'on' : 'off');
+  $('mfaStart').style.display = on ? 'none' : 'block';
+  $('mfaOffBox').style.display = on ? 'block' : 'none';
+  $('curCodeWrap').style.display = on ? 'block' : 'none';
+  if (isAdmin && !on) $('ownerBox').style.display = 'block'; else $('ownerBox').style.display = 'none';
+}
+
+// A code check: challenge the factor, then verify the 6 digits.
+async function checkCode(factorId, code){
+  const ch = await db.auth.mfa.challenge({ factorId });
+  if (ch.error) throw ch.error;
+  const v = await db.auth.mfa.verify({ factorId, challengeId: ch.data.id, code: String(code).trim() });
+  if (v.error) throw v.error;
+}
+
+// Sign in again with the current password (and code, if two-step is on). Returns a fresh session.
+async function reauth(){
+  const pass = $('curPass').value;
+  if (!pass) throw new Error('Type your current password first.');
+  const r = await db.auth.signInWithPassword({ email: user.email, password: pass });
+  if (r.error) throw new Error('That password is not right.');
+  if (verified.length){
+    const code = $('curCode').value.trim();
+    if (!/^\d{6}$/.test(code)) throw new Error('Type the 6-digit code from your authenticator app.');
+    try { await checkCode(verified[0].id, code); } catch(e){ throw new Error('That code is not right or has expired.'); }
+  }
+  const s = await db.auth.getSession();
+  return s.data.session;
+}
+
+function guard(btn, fn){
+  return async function(){
+    btn.disabled = true;
+    try { await fn(); } finally { btn.disabled = false; }
+  };
+}
+
+$('passBtn').addEventListener('click', guard($('passBtn'), async function(){
+  say('passMsg', '');
+  const a = $('newPass').value, b = $('newPass2').value;
+  if (a.length < 8){ say('passMsg', 'Use at least 8 characters.', 'err'); return; }
+  if (a !== b){ say('passMsg', 'The two new passwords do not match.', 'err'); return; }
+  if (a === $('curPass').value){ say('passMsg', 'Choose a password you have not used before.', 'err'); return; }
+  try {
+    await reauth();
+    const u = await db.auth.updateUser({ password: a });
+    if (u.error) throw u.error;
+    await db.auth.signOut({ scope: 'others' });
+    $('newPass').value = ''; $('newPass2').value = ''; $('curPass').value = ''; $('curCode').value = '';
+    say('passMsg', 'Password changed. Other devices were signed out.', 'ok');
+  } catch(e){ say('passMsg', e.message || 'Could not change the password.', 'err'); }
+}));
+
+$('emailBtn').addEventListener('click', guard($('emailBtn'), async function(){
+  say('emailMsg', '');
+  const next = $('newEmail').value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(next)){ say('emailMsg', 'Type a valid email address.', 'err'); return; }
+  if (next === (user.email || '').toLowerCase()){ say('emailMsg', 'That is already your email.', 'err'); return; }
+  try {
+    await reauth();
+    const u = await db.auth.updateUser({ email: next }, { emailRedirectTo: location.origin + location.pathname.replace('security.html', 'settings.html') });
+    if (u.error) throw u.error;
+    say('emailMsg', 'Check both inboxes (old and new) and tap the confirmation links. Your email changes after that.', 'ok');
+  } catch(e){ say('emailMsg', e.message || 'Could not change the email.', 'err'); }
+}));
+
+$('mfaStart').addEventListener('click', guard($('mfaStart'), async function(){
+  say('mfaMsg', '');
+  try {
+    // clear any half-finished setup first
+    const list = await db.auth.mfa.listFactors();
+    const stale = (list.data && list.data.all ? list.data.all : []).filter(f => f.factor_type === 'totp' && f.status !== 'verified');
+    for (const f of stale) await db.auth.mfa.unenroll({ factorId: f.id });
+    const e = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'KUMG ' + new Date().toISOString().slice(0, 10) });
+    if (e.error) throw e.error;
+    $('mfaQr').src = e.data.totp.qr_code;
+    $('mfaSecret').textContent = e.data.totp.secret;
+    $('mfaSetup').dataset.factor = e.data.id;
+    $('mfaSetup').style.display = 'block';
+    $('mfaStart').style.display = 'none';
+  } catch(err){ say('mfaMsg', err.message || 'Could not start setup.', 'err'); }
+}));
+
+$('mfaConfirm').addEventListener('click', guard($('mfaConfirm'), async function(){
+  say('mfaMsg', '');
+  try {
+    await checkCode($('mfaSetup').dataset.factor, $('mfaCode').value);
+    $('mfaSetup').style.display = 'none';
+    $('mfaCode').value = '';
+    await loadFactors();
+    say('mfaMsg', 'Two-step verification is on. Keep your authenticator app safe: without it you cannot sign in.', 'ok');
+  } catch(err){ say('mfaMsg', 'That code is not right or has expired. Try the new code.', 'err'); }
+}));
+
+$('mfaOffConfirm').addEventListener('click', guard($('mfaOffConfirm'), async function(){
+  say('mfaMsg', '');
+  try {
+    await checkCode(verified[0].id, $('mfaOffCode').value);
+    const r = await db.auth.mfa.unenroll({ factorId: verified[0].id });
+    if (r.error) throw r.error;
+    $('mfaOffCode').value = '';
+    await loadFactors();
+    say('mfaMsg', 'Two-step verification is off.', 'ok');
+  } catch(err){ say('mfaMsg', 'That code is not right or has expired.', 'err'); }
+}));
+
+$('globalBtn').addEventListener('click', guard($('globalBtn'), async function(){
+  await db.auth.signOut({ scope: 'global' });
+  location.href = 'auth.html';
+}));
+
+$('delBtn').addEventListener('click', guard($('delBtn'), async function(){
+  say('delMsg', '');
+  if ($('delText').value.trim() !== 'DELETE'){ say('delMsg', 'Type DELETE in capital letters to confirm.', 'err'); return; }
+  try {
+    const session = await reauth();
+    const res = await fetch(API + '/api/account/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
+      body: JSON.stringify({ confirm: 'DELETE' })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok){ say('delMsg', json.error || 'Could not delete the account.', 'err'); return; }
+    await db.auth.signOut();
+    location.href = 'auth.html?deleted=1';
+  } catch(e){ say('delMsg', e.message || 'Could not delete the account.', 'err'); }
+}));
+
+(async function(){
+  const s = await db.auth.getSession();
+  if (!s.data.session){ location.href = 'auth.html'; return; }
+  user = s.data.session.user;
+  $('who').textContent = 'Signed in as ' + user.email;
+  const p = await db.from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
+  isAdmin = !!(p.data && p.data.is_admin);
+  await loadFactors();
+
+  // Sent here by an admin page: ask for the code, then go back.
+  const q = new URLSearchParams(location.search);
+  if (q.get('verify') === '1' && verified.length){
+    $('verifyCard').style.display = 'block';
+    $('gateBtn').addEventListener('click', guard($('gateBtn'), async function(){
+      try {
+        await checkCode(verified[0].id, $('gateCode').value);
+        const next = q.get('next') || '';
+        location.href = /^[a-z0-9-]+\.html$/.test(next) ? next : 'settings.html';
+      } catch(e){ say('gateMsg', 'That code is not right or has expired.', 'err'); }
+    }));
+  }
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+</script>
+</body>
+</html>

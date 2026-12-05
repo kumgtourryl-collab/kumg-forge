@@ -143,3 +143,25 @@ form.addEventListener('submit', async (e) => {
   const { data } = await db.auth.getSession();
   if (data.session) location.href = 'index.html';
 })();
+
+// Forgot password: send a reset link to the email typed above.
+(function(){
+  var link = document.getElementById('forgotLink');
+  var row = document.getElementById('forgotRow');
+  if (!link) return;
+  var origSet = setMode;
+  setMode = function(next){ origSet(next); if (row) row.style.display = (next === 'login') ? 'block' : 'none'; };
+  link.addEventListener('click', async function(e){
+    e.preventDefault();
+    var email = emailEl.value.trim();
+    msg.style.color = '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg.style.color = '#ff8a80'; msg.textContent = 'Type your email above first, then tap Forgot password.'; return; }
+    var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
+    var r = await db.auth.resetPasswordForEmail(email, { redirectTo: base + 'reset.html' });
+    msg.style.color = 'var(--green)';
+    msg.textContent = r.error ? 'Could not send the email. Try again in a minute.' : 'If that email has an account, a reset link is on its way. Check your inbox.';
+  });
+  if (new URLSearchParams(location.search).get('deleted') === '1'){
+    msg.style.color = 'var(--green)'; msg.textContent = 'Your account was deleted.';
+  }
+})();

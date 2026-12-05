@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0A0A0A">
-<title>Discover — KUMG</title>
+<title>Edit shop — TouRryl Store</title>
 <script>
 (function(){
   var t = localStorage.getItem('kumg_theme');
@@ -15,184 +15,318 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  .discover-hero{background:linear-gradient(160deg,var(--deep),var(--green));padding:26px 20px 28px;color:#E8F5EE;border-radius:0 0 24px 24px;margin:0 calc(-1 * var(--pad)) 16px}
-  .discover-hero .eyebrow{font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;opacity:.75;margin-bottom:8px}
-  .discover-hero h1{margin:0 0 6px;font-size:26px;font-weight:800;letter-spacing:-0.5px;line-height:1.15;color:#fff}
-  .discover-hero p{margin:0 0 18px;font-size:13.5px;opacity:.9;line-height:1.5}
-  .search-wrap{position:relative;background:rgba(0,0,0,.22);border-radius:999px;padding:4px 4px 4px 18px;display:flex;align-items:center;gap:10px}
-  .search-wrap svg{width:18px;height:18px;flex-shrink:0;stroke:rgba(255,255,255,.75);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .search-wrap input{flex:1;min-width:0;background:transparent;border:0;color:#fff;font-size:14.5px;padding:10px 0;font-family:var(--font);outline:none}
-  .search-wrap input::placeholder{color:rgba(255,255,255,.6)}
-  .shops-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:30px}
-  @media(min-width:640px){.shops-grid{grid-template-columns:1fr 1fr 1fr}}
-  .shop-tile{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;text-decoration:none;color:inherit;display:flex;flex-direction:column;transition:all .15s ease}
-  .shop-tile:hover{border-color:var(--green)}
-  .shop-tile:active{transform:scale(.98)}
-  .shop-tile .banner{width:100%;aspect-ratio:16/9;background:linear-gradient(135deg,var(--deep),var(--green));display:grid;place-items:center;position:relative;overflow:hidden}
-  .shop-tile .banner .letter{font-size:34px;font-weight:900;color:#fff}
-  .shop-tile .banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .shop-tile .body{padding:10px 12px 12px}
-  .shop-tile .nm{font-weight:800;font-size:14px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mint)}
-  .shop-tile .tag{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
-  .empty-discover{text-align:center;padding:50px 24px;max-width:380px;margin:0 auto}
-  .empty-discover .icon{width:68px;height:68px;border-radius:18px;background:linear-gradient(135deg,var(--deep),var(--green));display:grid;place-items:center;margin:0 auto 18px}
-  .empty-discover .icon svg{width:30px;height:30px;stroke:#04140C;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  .empty-discover h3{margin:0 0 8px;font-size:18px;font-weight:800}
-  .empty-discover p{margin:0 0 20px;color:var(--muted);font-size:13.5px;line-height:1.55}
-  .open-shop-cta{background:linear-gradient(135deg,var(--deep),var(--green));border-radius:16px;padding:22px 20px;color:#E8F5EE;text-align:center;margin-bottom:24px}
-  .open-shop-cta h3{margin:0 0 6px;font-size:16px;font-weight:800;color:#fff}
-  .open-shop-cta p{margin:0 0 14px;font-size:13px;opacity:.9;line-height:1.5}
-  .open-shop-cta a{display:inline-block;background:#fff;color:#04140C;padding:11px 22px;border-radius:12px;font-weight:800;font-size:13.5px;text-decoration:none}
+  .logo-picker{display:flex;align-items:center;gap:14px;padding:14px 0}
+  .logo-preview{width:72px;height:72px;border-radius:16px;flex-shrink:0;background:linear-gradient(135deg,var(--deep),var(--green));display:grid;place-items:center;color:#04140C;font-weight:900;font-size:28px;overflow:hidden;cursor:pointer;border:2px solid var(--green)}
+  .logo-preview img{width:100%;height:100%;object-fit:cover}
+  .logo-actions{flex:1;min-width:0}
+  .logo-actions .hint{font-size:12px;color:var(--muted);margin:0 0 8px}
+  .theme-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .theme-chip{width:38px;height:38px;border-radius:12px;border:2px solid transparent;cursor:pointer;position:relative}
+  .theme-chip.active{border-color:var(--green)}
+  .theme-chip.green{background:linear-gradient(135deg,#0B3D2E,#1F9D62)}
+  .theme-chip.dark{background:linear-gradient(135deg,#0A0A0A,#1A1A1A)}
+  .theme-chip.light{background:linear-gradient(135deg,#FFFFFF,#E8F5EE)}
+  .theme-chip.gold{background:linear-gradient(135deg,#7A5A10,#E5B93D)}
+  .theme-chip.red{background:linear-gradient(135deg,#6B1F1F,#E5484D)}
+  .actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+  .actions button{flex:1;min-width:140px}
+  .danger-zone{margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
+  .danger-zone h3{color:var(--danger);font-size:14px;margin:0 0 10px}
 </style>
 </head>
-<body class="has-bottom-nav">
+<body>
 
 <header class="topbar">
   <div class="brand">
-    <a href="index.html" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none">
+    <a href="store.html" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none">
       <div class="logo">K</div>
-      <div>KUMG <span class="accent">Discover</span></div>
+      <div>KUMG <span class="accent">Store</span></div>
     </a>
   </div>
   <div class="actions">
-    <button class="icon-btn" onclick="location.href='store.html'" title="My shops" aria-label="My shops">
-      <svg viewBox="0 0 24 24">
-        <path d="M 4 8 h 16 l -1.5 12 a 1.6 1.6 0 0 1 -1.6 1.4 h -9.8 a 1.6 1.6 0 0 1 -1.6 -1.4 z"/>
-        <path d="M 8.5 8 V 6.5 a 3.5 3.5 0 0 1 7 0 V 8"/>
-      </svg>
-    </button>
+    <button class="btn-ghost" onclick="location.href='store.html'" style="font-size:13px;padding:8px 12px">Back</button>
   </div>
 </header>
 
-<main class="container">
-  <div class="discover-hero">
-    <div class="eyebrow">Real people, real shops</div>
-    <h1>Shop from Zimbabwe</h1>
-    <p>Every shop is run by a KUMG user. Order directly on WhatsApp.</p>
-    <div class="search-wrap">
-      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="search" type="text" placeholder="Search shops…" autocapitalize="off" autocorrect="off">
+<main class="container" style="max-width:560px">
+  <h1 class="page-title" id="pageTitle">New shop</h1>
+  <p class="page-sub">Set up your shop details. You can change everything later.</p>
+
+  <div class="card">
+    <div class="logo-picker">
+      <div class="logo-preview" id="logoPreview"><span id="logoLetter">?</span></div>
+      <div class="logo-actions">
+        <p class="hint">Shop logo (optional). Max 2MB.</p>
+        <button class="btn-ghost" id="logoBtn" style="font-size:13px;padding:8px 12px">Upload logo</button>
+        <input id="logoInput" type="file" accept="image/*" style="display:none">
+      </div>
+    </div>
+
+    <label for="name">Shop name *</label>
+    <input id="name" type="text" placeholder="e.g. Mama Chido Fashions" maxlength="60" required>
+
+    <label for="tagline">Tagline</label>
+    <input id="tagline" type="text" placeholder="e.g. Quality clothes, fair prices" maxlength="90">
+
+    <label for="category">Category</label>
+    <select id="category">
+      <option value="">Pick one…</option>
+      <option value="food">Food &amp; drinks</option>
+      <option value="fashion">Fashion &amp; beauty</option>
+      <option value="tech">Tech &amp; electronics</option>
+      <option value="services">Services</option>
+      <option value="education">Education</option>
+      <option value="health">Health</option>
+      <option value="home">Home &amp; garden</option>
+      <option value="other">Other</option>
+    </select>
+
+    <label for="city">City or town</label>
+    <input id="city" type="text" placeholder="e.g. Harare" maxlength="60">
+
+    <label for="slug">Shop link</label>
+    <input id="slug" type="text" placeholder="mama-chido" maxlength="40" autocapitalize="off" autocorrect="off">
+    <p style="font-size:12px;color:var(--muted);margin:6px 0 0">
+      Your shop will be at <span id="slugPreview" style="color:var(--green);font-weight:700">your-shop</span>.kumg.app
+    </p>
+
+    <label for="whatsapp">WhatsApp number *</label>
+    <input id="whatsapp" type="tel" placeholder="+263 77 123 4567" autocapitalize="off">
+
+    <label for="ecocash">EcoCash number (for receiving payments)</label>
+    <input id="ecocash" type="tel" placeholder="077 123 4567" autocapitalize="off">
+
+    <label for="delivery">Delivery info</label>
+    <textarea id="delivery" rows="2" placeholder="e.g. Delivery in Harare $2. Bulawayo $4." maxlength="200"></textarea>
+
+    <label>Theme</label>
+    <div class="theme-row" id="themeRow">
+      <div class="theme-chip green active" data-theme="green"></div>
+      <div class="theme-chip dark" data-theme="dark"></div>
+      <div class="theme-chip light" data-theme="light"></div>
+      <div class="theme-chip gold" data-theme="gold"></div>
+      <div class="theme-chip red" data-theme="red"></div>
     </div>
   </div>
 
-  <div id="content"></div>
-</main>
+  <div class="actions">
+    <button class="btn-ghost" id="saveDraftBtn">Save as draft</button>
+    <button class="btn" id="savePublishBtn">Save &amp; publish</button>
+  </div>
 
-<nav class="bottom-nav">
-  <a class="nav-item" href="index.html">
-    <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>
-    <span>Home</span>
-  </a>
-  <a class="nav-item" href="chat.html">
-    <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg>
-    <span>Chats</span>
-  </a>
-  <a class="nav-item active" href="discover.html">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/><path d="M3 12h18"/></svg>
-    <span>Discover</span>
-  </a>
-  <a class="nav-item" href="store.html">
-    <svg viewBox="0 0 24 24">
-      <path d="M 4 8 h 16 l -1.5 12 a 1.6 1.6 0 0 1 -1.6 1.4 h -9.8 a 1.6 1.6 0 0 1 -1.6 -1.4 z"/>
-      <path d="M 8.5 8 V 6.5 a 3.5 3.5 0 0 1 7 0 V 8"/>
-    </svg>
-    <span>Store</span>
-  </a>
-  <a class="nav-item" href="ai.html">
-    <svg viewBox="0 0 24 24"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="M19 15.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"/></svg>
-    <span>AI</span>
-  </a>
-</nav>
+  <button class="btn-ghost btn-block" id="productsBtn" style="margin-top:12px;display:none">Manage products</button>
+
+  <div class="danger-zone" id="dangerZone" style="display:none">
+    <h3>Danger zone</h3>
+    <button class="btn-danger btn-block" id="deleteBtn">Delete this shop</button>
+  </div>
+</main>
 
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/analytics.js"></script>
 <script>
-var STORE_BASE = 'https://kumg-forge.onrender.com/store/';
-var allShops = [];
-var contentEl = document.getElementById('content');
-var searchEl = document.getElementById('search');
+let userId = null;
+let shopId = null;
+let selectedTheme = 'green';
+let currentLogoUrl = null;
 
-function esc(s){
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-  });
+const nameEl = document.getElementById('name');
+const taglineEl = document.getElementById('tagline');
+const slugEl = document.getElementById('slug');
+const whatsappEl = document.getElementById('whatsapp');
+const ecocashEl = document.getElementById('ecocash');
+const deliveryEl = document.getElementById('delivery');
+const categoryEl = document.getElementById('category');
+const cityEl = document.getElementById('city');
+const pageTitle = document.getElementById('pageTitle');
+const slugPreview = document.getElementById('slugPreview');
+const themeRow = document.getElementById('themeRow');
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); }, 2200);
 }
 
-async function load(){
-  var res = await db
-    .from('shops')
-    .select('id, name, tagline, slug, logo_url, created_at')
-    .eq('is_published', true)
-    .order('created_at', { ascending: false })
-    .limit(200);
-
-  if (res.error){
-    contentEl.innerHTML = '<div class="empty-discover"><h3>Could not load shops</h3><p>Try again in a moment.</p></div>';
-    return;
-  }
-
-  allShops = res.data || [];
-  kumgTrack('open_discover', { count: allShops.length });
-  render();
+function slugify(str){
+  return String(str || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 }
 
-function render(){
-  var q = searchEl.value.trim().toLowerCase();
+nameEl.addEventListener('input', function(){
+  const initial = (nameEl.value.trim()[0] || '?').toUpperCase();
+  document.getElementById('logoLetter').textContent = initial;
+  if (!shopId){
+    const s = slugify(nameEl.value);
+    slugEl.value = s;
+    slugPreview.textContent = s || 'your-shop';
+  }
+});
 
-  var filtered = allShops.filter(function(s){
-    if (!q) return true;
-    return (s.name || '').toLowerCase().indexOf(q) !== -1 ||
-           (s.tagline || '').toLowerCase().indexOf(q) !== -1;
+slugEl.addEventListener('input', function(){
+  slugEl.value = slugify(slugEl.value);
+  slugPreview.textContent = slugEl.value || 'your-shop';
+});
+
+themeRow.querySelectorAll('.theme-chip').forEach(function(chip){
+  chip.addEventListener('click', function(){
+    themeRow.querySelectorAll('.theme-chip').forEach(function(c){ c.classList.remove('active'); });
+    chip.classList.add('active');
+    selectedTheme = chip.dataset.theme;
+  });
+});
+
+document.getElementById('logoBtn').addEventListener('click', function(){
+  document.getElementById('logoInput').click();
+});
+
+document.getElementById('logoInput').addEventListener('change', async function(e){
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024){ toast('Max 2MB'); return; }
+  if (!file.type.startsWith('image/')){ toast('Must be an image'); return; }
+
+  toast('Uploading…');
+  const ext = (file.name.split('.').pop() || 'png').toLowerCase();
+  const path = userId + '/shop-logo-' + Date.now() + '.' + ext;
+
+  const { error } = await db.storage.from('shop-images').upload(path, file, { cacheControl: '3600' });
+  if (error){ toast(error.message || 'Upload failed'); return; }
+
+  const { data: urlData } = db.storage.from('shop-images').getPublicUrl(path);
+  currentLogoUrl = urlData.publicUrl;
+  document.getElementById('logoPreview').innerHTML = '<img src="' + currentLogoUrl + '" alt="">';
+  toast('Logo uploaded');
+});
+
+async function loadShop(){
+  const id = new URLSearchParams(location.search).get('id');
+  if (!id) return;
+
+  shopId = id;
+  pageTitle.textContent = 'Edit shop';
+  document.getElementById('productsBtn').style.display = 'block';
+  document.getElementById('dangerZone').style.display = 'block';
+
+  const { data, error } = await db.from('shops').select('*').eq('id', id).single();
+  if (error || !data){ toast('Shop not found'); setTimeout(function(){ location.href = 'store.html'; }, 900); return; }
+
+  nameEl.value = data.name || '';
+  taglineEl.value = data.tagline || '';
+  slugEl.value = data.slug || '';
+  whatsappEl.value = data.whatsapp || '';
+  ecocashEl.value = data.ecocash || '';
+  deliveryEl.value = data.delivery_info || '';
+  categoryEl.value = data.category || '';
+  cityEl.value = data.city || '';
+  currentLogoUrl = data.logo_url || null;
+  selectedTheme = data.theme || 'green';
+  slugPreview.textContent = data.slug || 'your-shop';
+
+  themeRow.querySelectorAll('.theme-chip').forEach(function(c){
+    c.classList.toggle('active', c.dataset.theme === selectedTheme);
   });
 
-  if (!allShops.length){
-    contentEl.innerHTML = '<div class="empty-discover">' +
-      '<div class="icon"><svg viewBox="0 0 24 24">' +
-      '<path d="M 4 8 h 16 l -1.5 12 a 1.6 1.6 0 0 1 -1.6 1.4 h -9.8 a 1.6 1.6 0 0 1 -1.6 -1.4 z"/>' +
-      '<path d="M 8.5 8 V 6.5 a 3.5 3.5 0 0 1 7 0 V 8"/></svg></div>' +
-      '<h3>No shops yet</h3>' +
-      '<p>Be the first to open a shop on KUMG. It takes 5 minutes and it\'s free.</p>' +
-      '<a href="store-edit.html" style="display:inline-block;background:var(--green);color:#04140C;padding:12px 22px;border-radius:12px;font-weight:800;text-decoration:none;font-size:14px">Open a shop</a>' +
-    '</div>';
-    return;
-  }
-
-  if (!filtered.length){
-    contentEl.innerHTML = '<div class="empty-discover"><h3>No shops match "' + esc(q) + '"</h3><p>Try a different search.</p></div>';
-    return;
-  }
-
-  contentEl.innerHTML = '<div class="shops-grid">' +
-    filtered.map(function(s){
-      var initial = (s.name || '?')[0].toUpperCase();
-      var img = s.logo_url ? '<img src="' + esc(s.logo_url) + '" alt="" loading="lazy">' : '';
-      return '<a class="shop-tile" href="' + STORE_BASE + encodeURIComponent(s.slug) + '" target="_blank" rel="noopener" data-slug="' + esc(s.slug) + '">' +
-        '<div class="banner"><span class="letter">' + initial + '</span>' + img + '</div>' +
-        '<div class="body">' +
-          '<div class="nm">' + esc(s.name) + '</div>' +
-          '<div class="tag">' + esc(s.tagline || 'Shop on WhatsApp') + '</div>' +
-        '</div>' +
-      '</a>';
-    }).join('') +
-  '</div>' +
-  '<div class="open-shop-cta">' +
-    '<h3>Have something to sell?</h3>' +
-    '<p>Open your TouRryl Store in 5 minutes. Free to start, no commissions.</p>' +
-    '<a href="store-edit.html">Create your shop</a>' +
-  '</div>';
-
-  contentEl.querySelectorAll('.shop-tile').forEach(function(tile){
-    tile.addEventListener('click', function(){
-      kumgTrack('open_shop_from_discover', { slug: tile.dataset.slug });
-    });
-  });
+  const initial = (data.name || '?')[0].toUpperCase();
+  const prev = document.getElementById('logoPreview');
+  if (data.logo_url) prev.innerHTML = '<img src="' + data.logo_url + '" alt="">';
+  else prev.innerHTML = '<span>' + initial + '</span>';
 }
 
-searchEl.addEventListener('input', render);
-load();
+async function save(publish){
+  const name = nameEl.value.trim();
+  const slug = slugEl.value.trim();
+  const whatsapp = whatsappEl.value.trim();
+
+  if (!name){ toast('Shop name required'); return; }
+  if (slug.length < 3){ toast('Shop link must be 3+ characters'); return; }
+  if (!whatsapp){ toast('WhatsApp number required'); return; }
+
+  const payload = {
+    owner: userId,
+    name: name,
+    tagline: taglineEl.value.trim(),
+    slug: slug,
+    whatsapp: whatsapp,
+    ecocash: ecocashEl.value.trim(),
+    delivery_info: deliveryEl.value.trim(),
+    category: categoryEl.value || null,
+    city: cityEl.value.trim().slice(0, 60) || null,
+    theme: selectedTheme,
+    logo_url: currentLogoUrl,
+    is_published: !!publish
+  };
+
+  try {
+    if (shopId){
+      const { error } = await db.from('shops').update(payload).eq('id', shopId);
+      if (error) throw error;
+    } else {
+      const { data: profile } = await db.from('profiles').select('plan').eq('id', userId).single();
+      const plan = (profile && profile.plan) || 'free';
+      if (plan === 'free'){
+        const { count } = await db.from('shops').select('*', { count: 'exact', head: true }).eq('owner', userId);
+        if ((count || 0) >= 1){
+          toast('Free plan: 1 shop. Upgrade to Pro for unlimited.');
+          return;
+        }
+      }
+
+      const { data, error } = await db.from('shops').insert(payload).select().single();
+      if (error) throw error;
+      shopId = data.id;
+      history.replaceState({}, '', 'store-edit.html?id=' + shopId);
+      pageTitle.textContent = 'Edit shop';
+      document.getElementById('productsBtn').style.display = 'block';
+      document.getElementById('dangerZone').style.display = 'block';
+
+      kumgTrack('create_shop', { name: name, publish: !!publish });
+    }
+
+    if (shopId && !publish){
+      kumgTrack('save_shop_draft', { name: name });
+    } else if (publish){
+      kumgTrack('publish_shop', { name: name });
+    }
+
+    toast(publish ? 'Shop published' : 'Draft saved');
+  } catch(err){
+    console.error(err);
+    toast(err.message || 'Save failed');
+  }
+}
+
+document.getElementById('saveDraftBtn').addEventListener('click', function(){ save(false); });
+document.getElementById('savePublishBtn').addEventListener('click', function(){ save(true); });
+
+document.getElementById('productsBtn').addEventListener('click', function(){
+  location.href = 'store-products.html?id=' + shopId;
+});
+
+document.getElementById('deleteBtn').addEventListener('click', async function(){
+  if (!shopId) return;
+  if (!confirm('Delete this shop and all its products? This cannot be undone.')) return;
+  const { error } = await db.from('shops').delete().eq('id', shopId);
+  if (error){ toast(error.message || 'Delete failed'); return; }
+  kumgTrack('delete_shop');
+  toast('Shop deleted');
+  setTimeout(function(){ location.href = 'store.html'; }, 700);
+});
+
+(async function(){
+  const { data } = await db.auth.getSession();
+  if (!data.session){ location.href = 'auth.html'; return; }
+  userId = data.session.user.id;
+  await loadShop();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
 </script>
 </body>
 </html>

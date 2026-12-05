@@ -155,13 +155,20 @@
       <div class="nm" id="otherName">Loading…</div>
       <div class="shop" id="shopName"></div>
     </div>
+    <button id="menuBtn" aria-label="More" style="background:none;border:0;color:inherit;font-size:22px;padding:6px 10px;cursor:pointer">⋯</button>
   </header>
+  <div id="menu" style="display:none;background:var(--card);border-bottom:1px solid var(--line);padding:6px 12px">
+    <button class="mi" id="blockBtn" style="display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:10px 4px;font-size:14px">Block</button>
+    <button class="mi" id="reportBtn" style="display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:10px 4px;font-size:14px">Report</button>
+    <button class="mi" id="deleteBtn" style="display:block;width:100%;text-align:left;background:none;border:0;color:#ff8a8a;padding:10px 4px;font-size:14px">Delete chat</button>
+  </div>
+  <div id="note" style="display:none;padding:8px 14px;font-size:13px;background:rgba(255,138,138,.12);color:#ff8a8a"></div>
 
   <div class="messages" id="messages"></div>
 
   <div class="composer-wrap">
     <div class="composer-box">
-      <textarea id="input" rows="1" placeholder="Type a message…" maxlength="2000"></textarea>
+      <textarea id="input" rows="1" placeholder="Type a message…" maxlength="1000"></textarea>
       <button id="sendBtn" disabled aria-label="Send">
         <svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
       </button>
@@ -179,6 +186,7 @@ let chatId = null;
 let otherId = null;
 let sending = false;
 let lastMessageId = null;
+let blockedByMe = false;
 
 const messagesEl = document.getElementById('messages');
 const inputEl = document.getElementById('input');
@@ -212,35 +220,27 @@ async function init(){
   chatId = new URLSearchParams(location.search).get('id');
   if (!chatId){ location.href = 'chat.html'; return; }
 
-  const c = await db.from('chats').select('*').eq('id', chatId).single();
-  if (c.error || !c.data){ location.href = 'chat.html'; return; }
+  const pr = await db.rpc('chat_peer', { p_chat: chatId });
+  const peer = pr.data && pr.data[0];
+  if (pr.error || !peer){ location.href = 'chat.html'; return; }
 
-  const chat = c.data;
-  otherId = chat.participant_a === userId ? chat.participant_b : chat.participant_a;
-
-  // Load other user
-  const p = await db.from('profiles').select('username, email, avatar_url').eq('id', otherId).maybeSingle();
-  if (p.data){
-    otherNameEl.textContent = p.data.username || p.data.email || 'Unknown';
-    if (p.data.avatar_url){
-      otherAvatarEl.innerHTML = '<img src="' + esc(p.data.avatar_url) + '" alt="">';
-    } else {
-      otherAvatarEl.textContent = (p.data.username || p.data.email || '?')[0].toUpperCase();
-    }
+  otherId = peer.other_id;
+  blockedByMe = !!peer.blocked_by_me;
+  otherNameEl.textContent = peer.other_name;
+  if (peer.other_avatar){
+    otherAvatarEl.innerHTML = '<img src="' + esc(peer.other_avatar) + '" alt="">';
+  } else {
+    otherAvatarEl.textContent = (peer.other_name || '?')[0].toUpperCase();
   }
-
-  // Load shop if this chat is shop-related
-  if (chat.shop_id){
-    const s = await db.from('shops').select('name').eq('id', chat.shop_id).maybeSingle();
-    if (s.data) shopNameEl.textContent = 'About ' + s.data.name;
-  }
+  if (peer.shop_name) shopNameEl.textContent = 'About ' + peer.shop_name;
+  paintBlock();
 
   await loadMessages();
   await markRead();
   scrollBottom();
 
-  // Poll for new messages every 5 seconds
-  setInterval(refresh, 5000);
+  // Check for new messages every 6 seconds, only while the page is on screen
+  setInterval(function(){ if (!document.hidden) refresh(); }, 6000);
 }
 
 // === LOAD MESSAGES ===
@@ -351,6 +351,7 @@ async function send(){
 
   if (res.error){
     el.querySelector('.t').textContent = 'failed';
+    showNote(res.error.message || 'Could not send.');
     return;
   }
 
@@ -359,6 +360,45 @@ async function send(){
   el.id = '';
   el.querySelector('.t').textContent = fmtTime(res.data.created_at);
 }
+
+// === NOTE, MENU, BLOCK, REPORT, DELETE ===
+function showNote(t){
+  const n = document.getElementById('note');
+  n.textContent = t; n.style.display = 'block';
+  clearTimeout(showNote.t); showNote.t = setTimeout(function(){ n.style.display = 'none'; }, 6000);
+}
+function paintBlock(){
+  document.getElementById('blockBtn').textContent = blockedByMe ? 'Unblock' : 'Block';
+  inputEl.disabled = blockedByMe;
+  inputEl.placeholder = blockedByMe ? 'You blocked this person' : 'Type a message…';
+}
+const menuEl = document.getElementById('menu');
+document.getElementById('menuBtn').addEventListener('click', function(){
+  menuEl.style.display = menuEl.style.display === 'none' ? 'block' : 'none';
+});
+document.getElementById('blockBtn').addEventListener('click', async function(){
+  menuEl.style.display = 'none';
+  const r = blockedByMe
+    ? await db.from('chat_blocks').delete().eq('blocker', userId).eq('blocked', otherId)
+    : await db.from('chat_blocks').insert({ blocker: userId, blocked: otherId });
+  if (r.error){ showNote('Could not update. Try again.'); return; }
+  blockedByMe = !blockedByMe; paintBlock();
+  showNote(blockedByMe ? 'Blocked. They can no longer message you.' : 'Unblocked.');
+});
+document.getElementById('reportBtn').addEventListener('click', async function(){
+  menuEl.style.display = 'none';
+  const reason = (window.prompt && window.prompt('What is the problem? (spam, harassment, scam…)')) || '';
+  if (!reason.trim()) return;
+  const r = await db.rpc('report_chat', { p_chat: chatId, p_reason: reason });
+  showNote(r.error ? r.error.message : 'Thanks. We will review the last 20 messages of this chat.');
+});
+document.getElementById('deleteBtn').addEventListener('click', async function(){
+  menuEl.style.display = 'none';
+  if (!window.confirm('Delete this chat for both of you? This cannot be undone.')) return;
+  const r = await db.from('chats').delete().eq('id', chatId);
+  if (r.error){ showNote('Could not delete. Try again.'); return; }
+  location.href = 'chat.html';
+});
 
 sendBtn.addEventListener('click', send);
 

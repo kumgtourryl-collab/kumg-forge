@@ -622,6 +622,73 @@ app.get('/api/paynow/return', (req, res) => {
 });
 
 // ============================================================
+// DELETE MY ACCOUNT
+// ============================================================
+// Needs: a login from the last 5 minutes (the page signs in again with the password),
+// the two-step code if two-step verification is on, an empty wallet, and not an owner account.
+function tokenClaims(req){
+  try {
+    const t = (/^Bearer\s+(\S+)/i.exec(req.headers.authorization || '') || [])[1];
+    return JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString('utf8'));
+  } catch (e){ return {}; }
+}
+app.post('/api/account/delete', ipLimit(10), async (req, res) => {
+  try {
+    const userId = await requireUser(req, res);
+    if (!userId) return;
+    if ((req.body || {}).confirm !== 'DELETE') return res.status(400).json({ error: 'Type DELETE to confirm.' });
+
+    const claims = tokenClaims(req);
+    if (!claims.iat || Date.now() / 1000 - claims.iat > 300){
+      return res.status(403).json({ error: 'For your safety, enter your password again and retry.', reason: 'recent' });
+    }
+    if (typeof db.auth.admin.mfa.listFactors !== 'function'){
+      return res.status(500).json({ error: 'Account deletion is not available right now.' });
+    }
+    const lf = await db.auth.admin.mfa.listFactors({ userId });
+    if (lf.error) return res.status(500).json({ error: 'Could not check your security settings. Try again.' });
+    const hasMfa = ((lf.data && lf.data.factors) || []).some(f => f.status === 'verified');
+    if (hasMfa && claims.aal !== 'aal2'){
+      return res.status(403).json({ error: 'Enter your authenticator code and retry.', reason: 'mfa' });
+    }
+
+    const { data: prof } = await db.from('profiles').select('email, is_admin').eq('id', userId).maybeSingle();
+    if (prof && prof.is_admin){
+      return res.status(403).json({ error: 'Owner accounts are removed by hand for safety. Email kumgtourryl@gmail.com.', reason: 'owner' });
+    }
+
+    const { data: wallet } = await db.from('wallets').select('balance_cents').eq('user_id', userId).maybeSingle();
+    if (wallet && wallet.balance_cents > 0){
+      return res.status(409).json({ error: 'Your wallet still has money in it. Cash out or redeem it first, then delete your account.', reason: 'wallet' });
+    }
+    const { count: pendingOut } = await db.from('redemptions').select('id', { count: 'exact', head: true })
+      .eq('user_id', userId).eq('status', 'pending');
+    if (pendingOut > 0){
+      return res.status(409).json({ error: 'You have a cash-out waiting for review. Delete your account after it is done.', reason: 'pending' });
+    }
+
+    // Keep payment records as the Privacy Policy says: copy them out before the account goes.
+    const email = (prof && prof.email) || claims.email || null;
+    const rows = [];
+    const p1 = await db.from('payments').select('amount, currency, plan, reference, status, created_at').eq('user_id', userId);
+    for (const r of (p1.data || [])) rows.push({ kind: 'paynow', email, amount: r.amount, plan: r.plan, reference: r.reference, status: r.status, paid_at: r.created_at });
+    const p2 = await db.from('manual_payments').select('amount, plan, reference, ecocash_from, status, submitted_at').eq('user_id', userId);
+    for (const r of (p2.data || [])) rows.push({ kind: 'ecocash', email, amount: r.amount, plan: r.plan, reference: r.reference, ecocash_from: r.ecocash_from, status: r.status, paid_at: r.submitted_at });
+    if (rows.length){
+      const ar = await db.from('payment_archive').insert(rows);
+      if (ar.error){ console.error('payment_archive:', ar.error.message); return res.status(500).json({ error: 'Could not save your payment records, so nothing was deleted. Try again.' }); }
+    }
+
+    const del = await db.auth.admin.deleteUser(userId);
+    if (del.error){ console.error('deleteUser:', del.error.message); return res.status(500).json({ error: 'Could not delete the account. Try again or email us.' }); }
+    res.json({ ok: true });
+  } catch (err){
+    console.error('account delete error:', err && err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// ============================================================
 // SERVE PUBLISHED SITES
 // ============================================================
 app.get('/s/:subdomain', serveSite);

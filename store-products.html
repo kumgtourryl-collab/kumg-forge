@@ -101,15 +101,12 @@
 <div class="modal-bg" id="prodModal">
   <div class="modal">
     <h3 id="modalTitle">New product</h3>
-    <p>Add a photo, name, and price.</p>
+    <p>Add photos, a name, and a price.</p>
 
-    <div class="img-pick">
-      <div class="box" id="imgPreview"><span>+</span></div>
-      <div style="flex:1;min-width:0">
-        <button class="btn-ghost" id="imgBtn" style="font-size:13px;padding:8px 12px;width:100%">Upload photo</button>
-        <input id="imgInput" type="file" accept="image/*" style="display:none">
-      </div>
-    </div>
+    <div id="photoRow" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"></div>
+    <button class="btn-ghost" id="imgBtn" type="button" style="font-size:13px;padding:8px 12px;width:100%">Add photos</button>
+    <input id="imgInput" type="file" accept="image/*" multiple style="display:none">
+    <div id="photoHint" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
 
     <label for="pName">Product name *</label>
     <input id="pName" type="text" maxlength="80" placeholder="e.g. Blue denim jacket">
@@ -149,8 +146,9 @@ let userId = null;
 let shopId = null;
 let shop = null;
 let editingId = null;
-let currentImageUrl = null;
-let pendingImageFile = null;
+let photos = [];          // { url } for saved photos, { file, preview } for new ones
+let originalUrls = [];
+let userPlan = 'free';
 
 const listEl = document.getElementById('list');
 const modal = document.getElementById('prodModal');
@@ -160,7 +158,7 @@ const priceInput = document.getElementById('pPrice');
 const currencySelect = document.getElementById('pCurrency');
 const descInput = document.getElementById('pDesc');
 const inStockInput = document.getElementById('pInStock');
-const imgPreview = document.getElementById('imgPreview');
+
 
 function toast(msg){
   const t = document.getElementById('toast');
@@ -193,6 +191,7 @@ async function loadProducts(){
 
   const { data: profile } = await db.from('profiles').select('plan').eq('id', userId).single();
   const plan = profile?.plan || 'free';
+  userPlan = plan;
 
   document.getElementById('counter').textContent =
     plan === 'free'
@@ -244,10 +243,28 @@ async function loadProducts(){
   });
 }
 
+function maxPhotos(){ return userPlan === 'free' ? 3 : 8; }
+
+function paintPhotos(){
+  const row = document.getElementById('photoRow');
+  row.innerHTML = photos.map((p, i) =>
+    '<div style="position:relative;width:64px;height:64px">' +
+      '<img data-cover="' + i + '" src="' + escapeHtml(p.url || p.preview) + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid ' + (i === 0 ? 'var(--green)' : 'var(--line)') + '">' +
+      '<button type="button" data-rm="' + i + '" aria-label="Remove" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:#222;color:#fff;font-size:14px;line-height:1;padding:0;cursor:pointer">×</button>' +
+      (i === 0 ? '<span style="position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:9px;font-weight:800;background:var(--green);color:#04140C;border-radius:0 0 8px 8px">COVER</span>' : '') +
+    '</div>').join('');
+  document.getElementById('photoHint').textContent =
+    photos.length + ' / ' + maxPhotos() + ' photos' + (userPlan === 'free' ? ' (Free plan; Pro and Ultra allow 8)' : '') + '. Tap a photo to make it the cover.';
+  row.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { photos.splice(+b.dataset.rm, 1); paintPhotos(); }));
+  row.querySelectorAll('[data-cover]').forEach(im => im.addEventListener('click', () => {
+    const i = +im.dataset.cover; if (i > 0){ const x = photos.splice(i, 1)[0]; photos.unshift(x); paintPhotos(); }
+  }));
+}
+
 function openEditor(id){
   editingId = id || null;
-  pendingImageFile = null;
-  currentImageUrl = null;
+  photos = [];
+  originalUrls = [];
 
   if (id){
     db.from('shop_products').select('*').eq('id', id).single().then(({ data }) => {
@@ -258,13 +275,10 @@ function openEditor(id){
       currencySelect.value = data.currency || 'USD';
       descInput.value = data.description || '';
       inStockInput.checked = data.in_stock !== false;
-      currentImageUrl = data.image_url || null;
-
-      if (data.image_url){
-        imgPreview.innerHTML = `<img src="${escapeHtml(data.image_url)}" alt="">`;
-      } else {
-        imgPreview.innerHTML = `<span>${(data.name || '?')[0].toUpperCase()}</span>`;
-      }
+      const urls = (data.images && data.images.length) ? data.images : (data.image_url ? [data.image_url] : []);
+      originalUrls = urls.slice();
+      photos = urls.map(u => ({ url: u }));
+      paintPhotos();
       modal.classList.add('show');
     });
   } else {
@@ -274,31 +288,46 @@ function openEditor(id){
     currencySelect.value = 'USD';
     descInput.value = '';
     inStockInput.checked = true;
-    imgPreview.innerHTML = '<span>+</span>';
+    paintPhotos();
     modal.classList.add('show');
   }
 }
-
-nameInput.addEventListener('input', () => {
-  if (!pendingImageFile && !currentImageUrl){
-    imgPreview.innerHTML = `<span>${(nameInput.value.trim()[0] || '+').toUpperCase()}</span>`;
-  }
-});
 
 document.getElementById('imgBtn').addEventListener('click', () => {
   document.getElementById('imgInput').click();
 });
 
 document.getElementById('imgInput').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  if (file.size > 3 * 1024 * 1024){ toast('Max 3MB'); return; }
-  if (!file.type.startsWith('image/')){ toast('Must be an image'); return; }
-
-  pendingImageFile = file;
-  const url = URL.createObjectURL(file);
-  imgPreview.innerHTML = `<img src="${url}" alt="">`;
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  for (const file of files){
+    if (photos.length >= maxPhotos()){
+      toast(userPlan === 'free' ? 'Free plan: 3 photos per product. Pro and Ultra allow 8.' : 'Maximum 8 photos per product.');
+      break;
+    }
+    if (!file.type.startsWith('image/')){ toast('Must be an image'); continue; }
+    if (file.size > 15 * 1024 * 1024){ toast('Photo too large (max 15MB)'); continue; }
+    photos.push({ file, preview: URL.createObjectURL(file) });
+  }
+  paintPhotos();
 });
+
+// Shrink photos before upload (max 1280 px, JPEG) so shops load fast and storage stays small
+function shrink(file){
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 1280, r = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => { URL.revokeObjectURL(url); resolve(b && b.size < file.size ? b : file); }, 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
 
 document.getElementById('cancelBtn').addEventListener('click', () => {
   modal.classList.remove('show');
@@ -329,20 +358,23 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
     }
   }
 
-  let image_url = currentImageUrl;
-  if (pendingImageFile){
-    toast('Uploading photo…');
-    const ext = (pendingImageFile.name.split('.').pop() || 'jpg').toLowerCase();
-    const path = userId + '/prod-' + Date.now() + '.' + ext;
+  const urls = [];
+  let n = 0;
+  for (const p of photos){
+    if (p.url){ urls.push(p.url); continue; }
+    toast('Uploading photo ' + (++n) + '…');
+    const blob = await shrink(p.file);
+    const path = userId + '/prod-' + Date.now() + '-' + urls.length + '.jpg';
     const { error: upErr } = await db.storage
       .from('shop-images')
-      .upload(path, pendingImageFile, { cacheControl: '3600', upsert: false });
+      .upload(path, blob, { cacheControl: '3600', upsert: false, contentType: blob.type || 'image/jpeg' });
     if (upErr){ toast(upErr.message || 'Image upload failed'); return; }
     const { data: urlData } = db.storage.from('shop-images').getPublicUrl(path);
-    image_url = urlData.publicUrl;
+    urls.push(urlData.publicUrl);
   }
+  const image_url = urls[0] || null;
 
-  const payload = { shop_id: shopId, name, price, currency, description, in_stock, image_url };
+  const payload = { shop_id: shopId, name, price, currency, description, in_stock, image_url, images: urls };
 
   try {
     if (editingId){
@@ -356,6 +388,9 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
       const { error } = await db.from('shop_products').insert(payload);
       if (error) throw error;
     }
+    const dropped = originalUrls.filter(u => !urls.includes(u))
+      .map(u => (u.split('/shop-images/')[1] || '')).filter(p => p && p.indexOf(userId + '/') === 0);
+    if (dropped.length) db.storage.from('shop-images').remove(dropped).catch(function(){});
     modal.classList.remove('show');
     toast('Saved');
     loadProducts();

@@ -99,11 +99,7 @@
     </div>
 
     <div class="label" style="color:var(--muted);font-size:13px;margin-top:18px;font-weight:700">Language</div>
-    <select id="langSelect">
-      <option value="en">English</option>
-      <option value="sn">chiShona</option>
-      <option value="nd">isiNdebele</option>
-    </select>
+    <select id="langSelect"></select>
   </div>
 
   <div class="plan-card" id="planCard">
@@ -212,7 +208,7 @@ themeSeg.querySelectorAll('button').forEach(function(btn){
 paintThemeSeg();
 
 const langSelect = document.getElementById('langSelect');
-langSelect.value = kumgGetLang();
+kumgFillLangSelect(langSelect);
 langSelect.addEventListener('change', function(){
   kumgSetLang(langSelect.value);
   toast(KUMG_LANGS[langSelect.value].name);

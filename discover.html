@@ -143,7 +143,7 @@ function esc(s){
 async function load(){
   var res = await db
     .from('shops')
-    .select('id, name, tagline, slug, logo_url, created_at, category, city, rating_avg, rating_count')
+    .select('id, name, tagline, slug, logo_url, created_at, category, city, rating_avg, rating_count, verified, featured')
     .eq('is_published', true)
     .order('created_at', { ascending: false })
     .limit(200);
@@ -158,11 +158,26 @@ async function load(){
   render();
 }
 
+function tile(s){
+
+      var initial = (s.name || '?')[0].toUpperCase();
+      var img = s.logo_url ? '<img src="' + esc(s.logo_url) + '" alt="" loading="lazy">' : '';
+      return '<a class="shop-tile" href="' + STORE_BASE + encodeURIComponent(s.slug) + '" target="_blank" rel="noopener" data-slug="' + esc(s.slug) + '">' +
+        '<div class="banner"><span class="letter">' + initial + '</span>' + img + '</div>' +
+        '<div class="body">' +
+          '<div class="nm">' + esc(s.name) + (s.verified ? ' <span title="Verified" style="color:#2f9bff">✓</span>' : '') + '</div>' +
+          '<div class="tag">' + esc(s.tagline || 'Shop on WhatsApp') + '</div>' +
+          (s.city ? '<div class="tag" style="opacity:.8">' + esc(s.city) + '</div>' : '') +
+          (s.rating_count ? '<div class="tag" style="color:#F5B301;font-weight:800">★ ' + Number(s.rating_avg).toFixed(1) + ' <span style="opacity:.7;font-weight:600">(' + s.rating_count + ')</span></div>' : '') +
+        '</div>' +
+      '</a>';
+}
+
 function render(){
   var q = searchEl.value.trim().toLowerCase();
 
   var cityQ = cityEl.value.trim().toLowerCase();
-  var filtered = allShops.slice().sort(function(a, b){ return topRated ? (Number(b.rating_avg || 0) - Number(a.rating_avg || 0)) || ((b.rating_count || 0) - (a.rating_count || 0)) : 0; }).filter(function(s){
+  var filtered = allShops.filter(function(s){ return !onlyVerified || s.verified; }).sort(function(a, b){ return topRated ? (Number(b.rating_avg || 0) - Number(a.rating_avg || 0)) || ((b.rating_count || 0) - (a.rating_count || 0)) : 0; }).filter(function(s){
     if (cat && s.category !== cat) return false;
     if (cityQ && (s.city || '').toLowerCase().indexOf(cityQ) === -1) return false;
     if (!q) return true;
@@ -187,20 +202,14 @@ function render(){
     return;
   }
 
-  contentEl.innerHTML = '<div class="shops-grid">' +
-    filtered.map(function(s){
-      var initial = (s.name || '?')[0].toUpperCase();
-      var img = s.logo_url ? '<img src="' + esc(s.logo_url) + '" alt="" loading="lazy">' : '';
-      return '<a class="shop-tile" href="' + STORE_BASE + encodeURIComponent(s.slug) + '" target="_blank" rel="noopener" data-slug="' + esc(s.slug) + '">' +
-        '<div class="banner"><span class="letter">' + initial + '</span>' + img + '</div>' +
-        '<div class="body">' +
-          '<div class="nm">' + esc(s.name) + '</div>' +
-          '<div class="tag">' + esc(s.tagline || 'Shop on WhatsApp') + '</div>' +
-          (s.city ? '<div class="tag" style="opacity:.8">' + esc(s.city) + '</div>' : '') +
-          (s.rating_count ? '<div class="tag" style="color:#F5B301;font-weight:800">★ ' + Number(s.rating_avg).toFixed(1) + ' <span style="opacity:.7;font-weight:600">(' + s.rating_count + ')</span></div>' : '') +
-        '</div>' +
-      '</a>';
-    }).join('') +
+  var featuredHtml = '';
+  var feat = allShops.filter(function(s){ return s.featured && (!cat || s.category === cat); });
+  if (feat.length && !q && !cityQ && !onlyVerified && !topRated){
+    for (var i = feat.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = feat[i]; feat[i] = feat[j]; feat[j] = t; }
+    featuredHtml = '<div class="sec-title">Featured shops</div><div class="shops-grid">' + feat.slice(0, 6).map(tile).join('') + '</div>';
+  }
+  contentEl.innerHTML = featuredHtml + '<div class="shops-grid">' +
+    filtered.map(tile).join('') +
   '</div>' +
   '<div class="open-shop-cta">' +
     '<h3>Have something to sell?</h3>' +
@@ -218,17 +227,19 @@ function render(){
 var CATS = [['food','Food & drinks'],['fashion','Fashion & beauty'],['tech','Tech & electronics'],['services','Services'],['education','Education'],['health','Health'],['home','Home & garden'],['other','Other']];
 var cat = '';
 var topRated = false;
+var onlyVerified = false;
 var cityEl = document.getElementById('city');
 var productsEl = document.getElementById('products');
 var chipsEl = document.getElementById('chips');
 
 function paintChips(){
-  chipsEl.innerHTML = '<button type="button" class="chip' + (topRated ? ' on' : '') + '" data-top="1">★ Top rated</button>' + [['', 'All']].concat(CATS).map(function(c){
+  chipsEl.innerHTML = '<button type="button" class="chip' + (topRated ? ' on' : '') + '" data-top="1">★ Top rated</button><button type="button" class="chip' + (onlyVerified ? ' on' : '') + '" data-ver="1">✓ Verified</button>' + [['', 'All']].concat(CATS).map(function(c){
     return '<button type="button" class="chip' + (cat === c[0] ? ' on' : '') + '" data-c="' + c[0] + '">' + esc(c[1]) + '</button>';
   }).join('');
 }
 chipsEl.addEventListener('click', function(e){
   var b = e.target.closest('.chip'); if (!b) return;
+  if (b.getAttribute('data-ver')){ onlyVerified = !onlyVerified; paintChips(); render(); return; }
   if (b.getAttribute('data-top')){ topRated = !topRated; paintChips(); render(); return; }
   cat = b.getAttribute('data-c'); paintChips(); render(); findProducts();
 });

@@ -42,8 +42,21 @@ const DAY_MS = 86400000;
 const NEW_LIMITS_FROM = Date.parse(process.env.NEW_LIMITS_FROM || '') || Date.parse('2027-01-02T22:00:00Z'); // 3 Jan 2027, 00:00 at UTC+2
 const AI_PER_MINUTE = Number(process.env.AI_PER_MINUTE) || 10;
 const AI_MAX_CHARS = 4000;
-const VOICE_NOTE = '\n\n=== VOICE MODE ===\nThe user is talking to you by voice and your reply will be read aloud. Reply in 1 to 4 short, natural spoken sentences. No markdown, no tables, no code, no diagrams, no links, no lists. If a diagram, code or a long answer would help, say the user can type the question for it.';
+const VOICE_NOTE = '\n\n=== VOICE CALL ===\nYou are on a live voice call with the user, like two friends talking. Your reply is read aloud. Talk naturally and warmly, in 1 to 4 short spoken sentences, the way a real person speaks. React to what they said, answer directly, and often end with a short friendly follow-up question to keep the chat going. Use the earlier messages for context. No markdown, no lists, no tables, no code, no links, no emojis. If a diagram, code or long answer would help, say they can type it in the chat.';
 const AI_HISTORY = 10;
+const CALL_SECONDS = { free: 300, pro: 1800, ultra: 5400 };   // voice call time per UTC day
+const CALL_MAX_SESSION = 3600, CALL_MAX_PER_DAY = 40;
+async function callUsed(userId, now, liveId){
+  const dayStart = new Date(Math.floor(now / DAY_MS) * DAY_MS).toISOString();
+  const r = await db.from('ai_calls').select('id, started_at, last_seen, ended_at').eq('user_id', userId).gte('started_at', dayStart);
+  const rows = r.data || [];
+  let secs = 0;
+  for (const c of rows){
+    const end = c.ended_at ? Date.parse(c.ended_at) : (c.id === liveId ? now : Date.parse(c.last_seen));
+    secs += Math.max(0, Math.min((end - Date.parse(c.started_at)) / 1000, CALL_MAX_SESSION));
+  }
+  return { secs, count: rows.length };
+}
 const AI_BUDGET_MICRO = Math.round((Number(process.env.AI_DAILY_BUDGET_USD) || 5) * 1000000); // one UTC day, in micro-dollars
 const GROQ_PRICE_IN = Number(process.env.GROQ_PRICE_IN_PER_M) || 0.33;   // USD per million input tokens
 const GROQ_PRICE_OUT = Number(process.env.GROQ_PRICE_OUT_PER_M) || 0.71; // USD per million output tokens
@@ -344,7 +357,7 @@ function planPromptLines(now){
     return [
       '9. PAID PLANS — Pro is $5/month and Ultra is $15/month. Until 3 January 2027, Pro and Ultra have unlimited websites, shops, products, and AI. From 3 January 2027: Pro has 5 websites and 1,500 AI messages a month; Ultra has 20 websites and 5,000 AI messages a month. Shops and products stay unlimited on both.',
       '',
-      '10. KUMG TAP — Sponsored cards from local businesses appear on the dashboard. Tapping one earns the user wallet credit (half of the sponsor\'s bid per tap). Rules: the account must be 48 hours old with a confirmed email, up to 20 taps a day, one tap per sponsor per day, and a short wait of about 20 seconds between taps. Sponsored cards are always labelled.',
+      '10. FREE PLAN — 1 published site, 1 shop with 5 products, 250 AI messages/day, 50 AI images/day.',
     ];
   }
   return [
@@ -382,6 +395,17 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
     const now = Date.now();
     const plan = await planFor(userId);
     const rules = aiRules(plan, now);
+
+    let callId = null;
+    if (voice){
+      callId = String((req.body && req.body.callId) || '');
+      const cr = await db.from('ai_calls').select('id, ended_at').eq('id', callId).eq('user_id', userId).maybeSingle();
+      if (!cr.data || cr.data.ended_at) return res.status(400).json({ error: 'This call has ended. Start a new call.', reason: 'call_over' });
+      const used = await callUsed(userId, now, callId);
+      const cap = CALL_SECONDS[plan] || CALL_SECONDS.free;
+      if (used.secs >= cap) return res.status(402).json({ error: 'Your call time for today is used up. It resets at midnight UTC (2:00 AM in Zimbabwe).', upgrade: plan !== 'ultra', reason: 'call_time' });
+      await db.from('ai_calls').update({ last_seen: new Date(now).toISOString() }).eq('id', callId);
+    }
 
     if (await spentToday(now) >= AI_BUDGET_MICRO){
       return res.status(503).json({ error: "KUMG AI has reached today's capacity and is paused until midnight UTC. Please try again tomorrow.", reason: 'budget' });
@@ -425,7 +449,7 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
       '7. DISCOVER — A public directory of shops built on KUMG. Filter by category and city, search products, and sort by Top rated or Verified. Featured shops appear first.',
       '8. CHATS — Text messaging between KUMG users: start a chat with a friend by username, or tap "Chat on KUMG" on a shop. Block and report are in the chat menu. Limits: Free 100 messages and 10 new people a day, Pro 1,000 and 50, Ultra 3,000 and 150; up to 1,000 characters a message, text only, kept 90 days.',
       '9. KUMG AI (you) — Writes code, writes shop text, generates images, suggests videos, does math, and helps improve sites and shops. AI limits are in the plans below. Anyone can send up to 10 AI messages a minute; one message can be up to 4,000 characters; you read the latest 10 messages of the chat. Answers can include headings, tables, step lists and diagrams. There is a microphone button for hands-free voice chat: the user talks, KUMG AI answers out loud in short sentences, then listens again (needs a browser with speech support such as Chrome or Safari; voice messages count as normal AI messages in the daily limit).',
-      '10. KUMG TAP — Sponsored cards from local businesses appear on the dashboard. Tapping one earns the user wallet credit (up to 50 taps a day). Sponsored cards are always labelled.',
+      '10. KUMG TAP — Sponsored cards from local businesses appear on the dashboard. Tapping one earns the user wallet credit (half of the sponsor\'s bid per tap). Rules: the account must be 48 hours old with a confirmed email, up to 20 taps a day, one tap per sponsor per day, and a short wait of about 20 seconds between taps. Sponsored cards are always labelled.',
       '11. SPONSORS — A business can open "Become a sponsor": it adds its name, a square image (max 2 MB) and a link (WhatsApp, Instagram or a website). It pays only when someone taps. Bids start around $0.02 a tap; a higher bid gets more visibility. New sponsors are pending until KUMG approves them. To start, the business deposits at least $5 via EcoCash and sends the reference code to KUMG on WhatsApp; KUMG adds the deposit by hand and activates the card. When the balance runs out the card stops showing.',
       '12. WALLET — Shows earnings. $5 from the wallet unlocks Pro (no expiry date). Cash out through EcoCash: $5 minimum, the account must be 7 days old, one cash-out waiting at a time; requests are reviewed within 24 hours. If a cash-out is rejected the money goes back to the wallet.',
       '13. INVITE — Every user has a referral code. When a friend signs up with it and creates their first project, the user earns $0.50 (once per friend).',
@@ -488,6 +512,7 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
       ...history.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
     ];
 
+    const wantStream = voice && !!(req.body && req.body.stream);
     const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -496,6 +521,7 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
       },
       body: JSON.stringify({
         model: GROQ_MODEL,
+        ...(wantStream ? { stream: true, stream_options: { include_usage: true } } : {}),
         messages: groqMessages,
         temperature: 0.6,
         max_tokens: voice ? 350 : (plan === 'ultra' ? 3000 : plan === 'pro' ? 2400 : 1600)
@@ -507,6 +533,44 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
       await release();
       release = null;
       return res.status(500).json({ error: 'AI request failed.' });
+    }
+
+    if (wantStream){
+      // Voice: pass the words on as they are written so the app can start speaking straight away.
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
+      let full = '', usage = null, buf = '';
+      const feed = (block) => {
+        for (const line of block.split('\n')) {
+          if (line.indexOf('data: ') !== 0) continue;
+          const data = line.slice(6).trim();
+          if (!data || data === '[DONE]') continue;
+          let j; try { j = JSON.parse(data); } catch (e) { continue; }
+          const d = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+          if (d) { full += d; res.write('data: ' + JSON.stringify({ t: d }) + '\n\n'); }
+          if (j.usage) usage = j.usage;
+        }
+      };
+      try {
+        const dec = new TextDecoder();
+        for await (const chunk of groqRes.body) {
+          buf += dec.decode(chunk, { stream: true });
+          let k;
+          while ((k = buf.indexOf('\n\n')) >= 0) { feed(buf.slice(0, k)); buf = buf.slice(k + 2); }
+        }
+        if (buf.trim()) feed(buf);
+      } catch (e) { console.error('Voice stream error:', e); }
+      if (!full) {
+        await release(); release = null;
+        res.write('data: ' + JSON.stringify({ error: 'Sorry, I could not answer that. Please try again.' }) + '\n\n');
+        return res.end();
+      }
+      release = null;
+      const inTokS = usage && Number.isFinite(usage.prompt_tokens) ? usage.prompt_tokens : Math.ceil(JSON.stringify(groqMessages).length / 4);
+      const outTokS = usage && Number.isFinite(usage.completion_tokens) ? usage.completion_tokens : Math.ceil(full.length / 4);
+      await addSpend(now, costMicro(inTokS, outTokS));
+      await db.from('ai_messages').insert({ user_id: userId, role: 'assistant', content: full });
+      res.write('data: ' + JSON.stringify({ done: true, usage: { plan, period: rules.period, used: reservation.used, limit: rules.messages } }) + '\n\n');
+      return res.end();
     }
 
     const groqJson = await groqRes.json();
@@ -528,6 +592,7 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
   } catch (err){
     console.error('AI chat error:', err);
     if (release){ try { await release(); } catch (e){} }
+    if (res.headersSent) return res.end();
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -535,6 +600,110 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
 // ============================================================
 // AI USAGE
 // ============================================================
+app.post('/api/ai/call/start', ipLimit(IP_AI_PER_MIN), async (req, res) => {
+  try {
+    const userId = await requireUser(req, res);
+    if (!userId) return;
+    const now = Date.now();
+    const plan = await planFor(userId);
+    const cap = CALL_SECONDS[plan] || CALL_SECONDS.free;
+    const used = await callUsed(userId, now, null);
+    if (used.secs >= cap) return res.status(402).json({ error: 'Your call time for today is used up. It resets at midnight UTC (2:00 AM in Zimbabwe).', upgrade: plan !== 'ultra', reason: 'call_time' });
+    if (used.count >= CALL_MAX_PER_DAY) return res.status(429).json({ error: 'Too many calls today. Try again tomorrow.' });
+    await db.from('ai_calls').update({ ended_at: new Date(now).toISOString() }).eq('user_id', userId).is('ended_at', null);
+    const ins = await db.from('ai_calls').insert({ user_id: userId }).select('id').single();
+    if (ins.error) return res.status(500).json({ error: 'Could not start the call.' });
+    res.json({ ok: true, callId: ins.data.id, remaining: Math.floor(cap - used.secs), limit: cap, plan });
+  } catch (err){
+    console.error('Call start error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/ai/call/end', ipLimit(IP_AI_PER_MIN), async (req, res) => {
+  try {
+    const userId = await requireUser(req, res);
+    if (!userId) return;
+    const callId = String((req.body && req.body.callId) || '');
+    await db.from('ai_calls').update({ ended_at: new Date().toISOString() }).eq('id', callId).eq('user_id', userId).is('ended_at', null);
+    res.json({ ok: true });
+  } catch (err){
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// ============================================================
+// PUSH ALERTS for new shop orders (keys are made once and kept in the database)
+// ============================================================
+let webpush = null;
+try { webpush = require('web-push'); } catch (e) { console.log('web-push is not installed: order push alerts are off'); }
+let VAPID = null;
+async function getVapid(){
+  if (VAPID) return VAPID;
+  if (!webpush) return null;
+  const r = await db.from('push_keys').select('public_key, private_key').eq('id', 1).maybeSingle();
+  if (r.data) VAPID = { pub: r.data.public_key, priv: r.data.private_key };
+  else {
+    const k = webpush.generateVAPIDKeys();
+    await db.from('push_keys').upsert({ id: 1, public_key: k.publicKey, private_key: k.privateKey });
+    const again = await db.from('push_keys').select('public_key, private_key').eq('id', 1).maybeSingle();
+    VAPID = again.data ? { pub: again.data.public_key, priv: again.data.private_key } : { pub: k.publicKey, priv: k.privateKey };
+  }
+  webpush.setVapidDetails('mailto:kumgtourryl@gmail.com', VAPID.pub, VAPID.priv);
+  return VAPID;
+}
+
+app.get('/api/push/key', ipLimit(IP_AI_PER_MIN), async (req, res) => {
+  try {
+    const v = await getVapid();
+    if (!v) return res.status(503).json({ error: 'Alerts are not available yet.' });
+    res.json({ key: v.pub });
+  } catch (err){ res.status(500).json({ error: 'Server error' }); }
+});
+
+app.post('/api/push/subscribe', ipLimit(IP_AI_PER_MIN), async (req, res) => {
+  try {
+    const userId = await requireUser(req, res);
+    if (!userId) return;
+    const sub = req.body && req.body.subscription;
+    if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth){
+      return res.status(400).json({ error: 'Bad subscription' });
+    }
+    const mine = await db.from('push_subs').select('id, endpoint').eq('user_id', userId);
+    if ((mine.data || []).filter(r => r.endpoint !== sub.endpoint).length >= 5){
+      return res.status(429).json({ error: 'Too many devices. Turn alerts off on another device first.' });
+    }
+    const up = await db.from('push_subs').upsert({ user_id: userId, endpoint: sub.endpoint.slice(0, 600), p256dh: String(sub.keys.p256dh).slice(0, 200), auth: String(sub.keys.auth).slice(0, 100) }, { onConflict: 'endpoint' });
+    if (up.error) return res.status(500).json({ error: 'Could not save.' });
+    res.json({ ok: true });
+  } catch (err){ res.status(500).json({ error: 'Server error' }); }
+});
+
+app.post('/api/push/order', ipLimit(30), async (req, res) => {
+  try {
+    if (!webpush || !(await getVapid())) return res.json({ ok: false });
+    const orderId = String((req.body && req.body.orderId) || '');
+    if (!/^[0-9a-f-]{36}$/i.test(orderId)) return res.status(400).json({ error: 'Bad order' });
+    const o = await db.from('shop_orders').select('id, shop_id, items, total, created_at').eq('id', orderId).eq('push_sent', false).maybeSingle();
+    if (!o.data || Date.now() - Date.parse(o.data.created_at) > 10 * 60 * 1000) return res.json({ ok: false });
+    const claim = await db.from('shop_orders').update({ push_sent: true }).eq('id', orderId).eq('push_sent', false).select('id');
+    if (!claim.data || !claim.data.length) return res.json({ ok: false });
+    const shop = await db.from('shops').select('owner, name').eq('id', o.data.shop_id).maybeSingle();
+    if (!shop.data) return res.json({ ok: false });
+    const subs = await db.from('push_subs').select('id, endpoint, p256dh, auth').eq('user_id', shop.data.owner);
+    const items = Array.isArray(o.data.items) ? o.data.items : [];
+    const count = items.reduce((n, i) => n + (Number(i.qty) || 0), 0);
+    const cur = items[0] && items[0].currency ? items[0].currency + ' ' : '';
+    const payload = JSON.stringify({ title: 'New order 🛒', body: (shop.data.name || 'Your shop') + ': ' + count + ' item' + (count === 1 ? '' : 's') + ', ' + cur + Number(o.data.total).toFixed(2), url: './store-orders.html?id=' + o.data.shop_id, tag: 'order-' + o.data.shop_id });
+    let sent = 0;
+    for (const s of (subs.data || [])){
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload); sent++; }
+      catch (e) { if (e && (e.statusCode === 404 || e.statusCode === 410)) await db.from('push_subs').delete().eq('id', s.id); }
+    }
+    res.json({ ok: true, sent });
+  } catch (err){ console.error('Push order error:', err); res.json({ ok: false }); }
+});
+
 app.post('/api/ai/usage', ipLimit(IP_AI_PER_MIN), async (req, res) => {
   try {
     const userId = await requireUser(req, res);

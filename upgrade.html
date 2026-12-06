@@ -227,21 +227,27 @@ async function init(){
   userId = sess.data.session.user.id;
   userEmail = sess.data.session.user.email;
 
-  var profile = await db.from('profiles').select('plan').eq('id', userId).single();
+  var profile = await db.from('profiles').select('plan, plan_expires_at').eq('id', userId).single();
+  var expAt = profile && profile.data && profile.data.plan_expires_at ? new Date(profile.data.plan_expires_at) : null;
+  var daysLeft = expAt ? Math.ceil((expAt - Date.now()) / 86400000) : null;
   var plan = (profile && profile.data && profile.data.plan) || 'free';
 
-  if (plan === 'ultra' || plan === 'studio'){
+  if ((plan === 'ultra' || plan === 'studio') && !(daysLeft !== null && daysLeft <= 7)){
     heroBlock.style.display = 'none';
     formArea.style.display = 'none';
     alreadyPro.style.display = 'block';
     return;
   }
 
-  var pick = document.querySelector('input[name="plan"][value="' + (plan === 'pro' ? 'ultra' : 'pro') + '"]');
+  var pick = document.querySelector('input[name="plan"][value="' + (plan === 'pro' || plan === 'ultra' ? 'ultra' : 'pro') + '"]');
   pick.checked = true;
   if (plan === 'pro'){
     document.querySelector('#heroBlock h1').textContent = "You're on Pro";
     document.querySelector('#heroBlock p').textContent = 'Want more? Upgrade to Ultra by EcoCash. Nothing renews automatically.';
+  }
+  if (daysLeft !== null && plan !== 'free'){
+    var hp = document.querySelector('#heroBlock p');
+    if (hp) hp.textContent = 'Your ' + (plan === 'ultra' ? 'Ultra' : 'Pro') + ' plan ends on ' + expAt.toLocaleDateString() + ' (' + Math.max(daysLeft, 0) + ' days left). Pay again to add 30 more days.';
   }
   refreshChoice();
 

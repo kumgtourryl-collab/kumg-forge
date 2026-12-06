@@ -93,6 +93,8 @@
 
   <button class="btn btn-block" id="newBtn" style="margin-top:20px">+ Add product</button>
 
+  <button class="btn-ghost btn-block" id="ordersBtn" style="margin-top:10px">Orders</button>
+
   <button class="btn-ghost btn-block" id="previewBtn" style="margin-top:10px">
     Preview public shop
   </button>
@@ -119,6 +121,9 @@
         <option value="ZWG">ZWG</option>
       </select>
     </div>
+
+    <label for="pStock">Stock (optional)</label>
+    <input id="pStock" type="number" inputmode="numeric" min="0" step="1" placeholder="Leave empty if you do not count stock">
 
     <label for="pDesc">Description</label>
     <textarea id="pDesc" rows="2" maxlength="200" placeholder="Short description (optional)"></textarea>
@@ -157,6 +162,7 @@ const nameInput = document.getElementById('pName');
 const priceInput = document.getElementById('pPrice');
 const currencySelect = document.getElementById('pCurrency');
 const descInput = document.getElementById('pDesc');
+const stockInput = document.getElementById('pStock');
 const inStockInput = document.getElementById('pInStock');
 
 
@@ -215,7 +221,7 @@ async function loadProducts(){
         <div class="thumb">${thumb}</div>
         <div class="body">
           <div class="name">${escapeHtml(p.name)}</div>
-          <div class="meta">${p.description ? escapeHtml(p.description) : 'No description'}</div>
+          <div class="meta">${p.description ? escapeHtml(p.description) : 'No description'}${p.stock != null ? ' · Stock: ' + p.stock : ''}</div>
           <div class="price">
             ${fmtMoney(p.price, p.currency)}
             ${p.in_stock ? '' : '<span class="out">Out of stock</span>'}
@@ -274,6 +280,7 @@ function openEditor(id){
       priceInput.value = data.price || '';
       currencySelect.value = data.currency || 'USD';
       descInput.value = data.description || '';
+      stockInput.value = data.stock == null ? '' : data.stock;
       inStockInput.checked = data.in_stock !== false;
       const urls = (data.images && data.images.length) ? data.images : (data.image_url ? [data.image_url] : []);
       originalUrls = urls.slice();
@@ -287,6 +294,7 @@ function openEditor(id){
     priceInput.value = '';
     currencySelect.value = 'USD';
     descInput.value = '';
+    stockInput.value = '';
     inStockInput.checked = true;
     paintPhotos();
     modal.classList.add('show');
@@ -341,7 +349,10 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
   const price = parseFloat(priceInput.value);
   const currency = currencySelect.value;
   const description = descInput.value.trim();
-  const in_stock = inStockInput.checked;
+  const stockRaw = stockInput.value.trim();
+  const stock = stockRaw === '' ? null : Math.max(0, Math.floor(Number(stockRaw)));
+  if (stockRaw !== '' && isNaN(stock)){ toast('Stock must be a number'); return; }
+  const in_stock = stock === 0 ? false : inStockInput.checked;
 
   if (!name){ toast('Product name required'); return; }
   if (isNaN(price) || price < 0){ toast('Valid price required'); return; }
@@ -374,7 +385,7 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
   }
   const image_url = urls[0] || null;
 
-  const payload = { shop_id: shopId, name, price, currency, description, in_stock, image_url, images: urls };
+  const payload = { shop_id: shopId, name, price, currency, description, in_stock, stock, image_url, images: urls };
 
   try {
     if (editingId){
@@ -404,6 +415,10 @@ document.getElementById('newBtn').addEventListener('click', () => openEditor(nul
 
 document.getElementById('shopSettingsBtn').addEventListener('click', () => {
   location.href = 'store-edit.html?id=' + shopId;
+});
+
+document.getElementById('ordersBtn').addEventListener('click', () => {
+  location.href = 'store-orders.html?id=' + shopId;
 });
 
 document.getElementById('previewBtn').addEventListener('click', () => {

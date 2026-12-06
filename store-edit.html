@@ -114,6 +114,16 @@
     <button class="btn" id="savePublishBtn">Save &amp; publish</button>
   </div>
 
+  <div id="perks" style="display:none;margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px">
+    <div style="font-weight:800;margin-bottom:4px">Verified badge</div>
+    <p id="verifyText" style="margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.5"></p>
+    <button class="btn-ghost btn-block" id="verifyBtn" type="button" style="display:none">Ask for verification</button>
+    <div style="font-weight:800;margin:16px 0 4px">Feature on Discover</div>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--muted);line-height:1.5">Pro and Ultra shops can appear in the Featured row at the top of Discover. Shops in the row rotate.</p>
+    <label style="display:flex;align-items:center;gap:10px;font-size:14px"><input type="checkbox" id="featuredBox" style="width:auto"> Feature my shop</label>
+    <div id="perksMsg" style="font-size:12.5px;margin-top:8px;color:var(--muted)"></div>
+  </div>
+
   <button class="btn-ghost btn-block" id="productsBtn" style="margin-top:12px;display:none">Manage products</button>
 
   <div class="danger-zone" id="dangerZone" style="display:none">
@@ -202,6 +212,38 @@ document.getElementById('logoInput').addEventListener('change', async function(e
   toast('Logo uploaded');
 });
 
+async function setupPerks(shop){
+  const box = document.getElementById('perks');
+  box.style.display = 'block';
+  const vt = document.getElementById('verifyText'), vb = document.getElementById('verifyBtn');
+  const fb = document.getElementById('featuredBox'), msg = document.getElementById('perksMsg');
+  if (shop.verified){
+    vt.textContent = '✓ Your shop is verified. The badge shows on your shop page and on Discover.';
+  } else if (shop.verify_requested_at){
+    vt.textContent = 'We received your request and will check your shop soon.';
+  } else {
+    vt.textContent = 'A verified badge tells customers a real person runs this shop. You need a published shop, a WhatsApp number, at least 3 products with photos, and an account older than 7 days.';
+    vb.style.display = 'block';
+    vb.onclick = async function(){
+      vb.disabled = true;
+      const r = await db.rpc('request_verification', { p_shop: shop.id });
+      vb.disabled = false;
+      if (r.error){ vt.textContent = r.error.message; return; }
+      vb.style.display = 'none';
+      vt.textContent = 'Request sent. We will check your shop soon.';
+    };
+  }
+  const prof = await db.from('profiles').select('plan').eq('id', userId).maybeSingle();
+  const paid = prof.data && prof.data.plan && prof.data.plan !== 'free';
+  fb.checked = !!shop.featured;
+  if (!paid){ fb.disabled = true; msg.textContent = 'Upgrade to Pro or Ultra to feature your shop.'; }
+  fb.onchange = async function(){
+    const r = await db.from('shops').update({ featured: fb.checked }).eq('id', shop.id);
+    if (r.error){ fb.checked = !fb.checked; msg.textContent = r.error.message; return; }
+    msg.textContent = fb.checked ? 'Your shop can now appear in the Featured row.' : 'Featuring is off.';
+  };
+}
+
 async function loadShop(){
   const id = new URLSearchParams(location.search).get('id');
   if (!id) return;
@@ -229,6 +271,8 @@ async function loadShop(){
   themeRow.querySelectorAll('.theme-chip').forEach(function(c){
     c.classList.toggle('active', c.dataset.theme === selectedTheme);
   });
+
+  setupPerks(data);
 
   const initial = (data.name || '?')[0].toUpperCase();
   const prev = document.getElementById('logoPreview');

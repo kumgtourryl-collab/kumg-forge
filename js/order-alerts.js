@@ -47,8 +47,42 @@
       try { localStorage.setItem(key(), String(n)); } catch (e){}
     } finally { busy = false; }
   }
+  var API = 'https://kumg-forge.onrender.com';
+  function b64(s){
+    var pad = '='.repeat((4 - s.length % 4) % 4), raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/')), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  async function subscribe(){
+    var reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    var k = await (await fetch(API + '/api/push/key')).json();
+    if (!k.key) throw new Error('no key');
+    var sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(k.key) });
+    var s = await db.auth.getSession();
+    await fetch(API + '/api/push/subscribe', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + s.data.session.access_token },
+      body: JSON.stringify({ subscription: sub.toJSON() }) });
+  }
+  function offerPush(){
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (Notification.permission === 'granted'){ subscribe().catch(function(){}); return; }
+    if (Notification.permission !== 'default') return;
+    try { if (localStorage.getItem('kumg_push_no')) return; } catch (e){}
+    var b = document.createElement('div'); b.setAttribute('data-no-i18n', '');
+    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:95;background:#13201a;color:#E8F5EE;border:1px solid #1F9D62;border-radius:14px;padding:12px 14px;font:600 13px/1.4 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+    var t = document.createElement('div'); t.style.flex = '1 1 180px'; t.textContent = 'Get an alert on your phone when an order comes in, even when KUMG is closed.';
+    var on = document.createElement('button'); on.textContent = 'Turn on'; on.style.cssText = 'background:#1F9D62;color:#04140C;border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer;font-family:inherit';
+    var no = document.createElement('button'); no.textContent = 'Not now'; no.style.cssText = 'background:transparent;color:#9db3a8;border:0;padding:9px;font-weight:700;cursor:pointer;font-family:inherit';
+    b.appendChild(t); b.appendChild(on); b.appendChild(no); document.body.appendChild(b);
+    on.onclick = async function(){
+      try { var p = await Notification.requestPermission(); b.remove(); if (p === 'granted') await subscribe(); } catch (e){ b.remove(); }
+    };
+    no.onclick = function(){ try { localStorage.setItem('kumg_push_no', '1'); } catch (e){} b.remove(); };
+  }
   function start(){
     css();
+    setTimeout(offerPush, 4000);
     check();
     timer = setInterval(check, 45000);
     document.addEventListener('visibilitychange', function(){ if (!document.hidden) check(); });

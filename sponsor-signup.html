@@ -238,6 +238,7 @@
     Your balance is topped up and every tap starts spending it.
   </p>
 
+  <a href="sponsor-dashboard.html" style="display:inline-block;margin-top:20px;margin-right:16px;color:var(--green);font-weight:700;font-size:13.5px">My sponsor cards</a>
   <a href="index.html" style="display:inline-block;margin-top:20px;color:var(--green);font-weight:700;font-size:13.5px">← Back to home</a>
 </div>
 
@@ -335,7 +336,7 @@ $('submitBtn').addEventListener('click', async () => {
     bid_per_tap: bid,
     balance: 0,
     is_active: false,
-    created_by: null
+    created_by: null   // the server fills in your account if you are signed in
   };
 
   const ins = await db.from('sponsors').insert(payload);

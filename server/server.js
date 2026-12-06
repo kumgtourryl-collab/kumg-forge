@@ -42,6 +42,7 @@ const DAY_MS = 86400000;
 const NEW_LIMITS_FROM = Date.parse(process.env.NEW_LIMITS_FROM || '') || Date.parse('2027-01-02T22:00:00Z'); // 3 Jan 2027, 00:00 at UTC+2
 const AI_PER_MINUTE = Number(process.env.AI_PER_MINUTE) || 10;
 const AI_MAX_CHARS = 4000;
+const VOICE_NOTE = '\n\n=== VOICE MODE ===\nThe user is talking to you by voice and your reply will be read aloud. Reply in 1 to 4 short, natural spoken sentences. No markdown, no tables, no code, no diagrams, no links, no lists. If a diagram, code or a long answer would help, say the user can type the question for it.';
 const AI_HISTORY = 10;
 const AI_BUDGET_MICRO = Math.round((Number(process.env.AI_DAILY_BUDGET_USD) || 5) * 1000000); // one UTC day, in micro-dollars
 const GROQ_PRICE_IN = Number(process.env.GROQ_PRICE_IN_PER_M) || 0.33;   // USD per million input tokens
@@ -343,7 +344,7 @@ function planPromptLines(now){
     return [
       '9. PAID PLANS — Pro is $5/month and Ultra is $15/month. Until 3 January 2027, Pro and Ultra have unlimited websites, shops, products, and AI. From 3 January 2027: Pro has 5 websites and 1,500 AI messages a month; Ultra has 20 websites and 5,000 AI messages a month. Shops and products stay unlimited on both.',
       '',
-      '10. FREE PLAN — 1 published site, 1 shop with 5 products, 250 AI messages/day and 50 AI images/day. From 3 January 2027: 20 AI messages a day, and images count as messages.'
+      '10. KUMG TAP — Sponsored cards from local businesses appear on the dashboard. Tapping one earns the user wallet credit (half of the sponsor\'s bid per tap). Rules: the account must be 48 hours old with a confirmed email, up to 20 taps a day, one tap per sponsor per day, and a short wait of about 20 seconds between taps. Sponsored cards are always labelled.',
     ];
   }
   return [
@@ -362,6 +363,7 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
     if (!userId) return;
 
     const { messages, projectContext, wantsImage } = req.body || {};
+    const voice = !!(req.body && req.body.voice);
     if (!Array.isArray(messages) || !messages.length){
       return res.status(400).json({ error: 'Missing fields' });
     }
@@ -419,19 +421,19 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
       '   KUMG Run limits per plan: Free 15 runs a day (4 a minute, code up to 20 KB, 5 s, 128 MB). Pro 150 a day (12 a minute, 64 KB, 10 s, 256 MB). Ultra 600 a day (30 a minute, 128 KB, 15 s, 512 MB). Daily limits reset at midnight UTC (2:00 AM in Zimbabwe).',
       '4. TOOLS — An HTML tag reference with examples.',
       '5. PUBLISH — Pick a subdomain of 3-30 characters (a-z, 0-9, hyphen). The site goes live at yourname.kumg.app and can be shared as a link. Users can unpublish any time. Published websites allowed: Free 1; Pro and Ultra as in the plans below.',
-      '6. TOURRYL STORE — Open an online shop in minutes: shop name, tagline, logo, products with photos and prices, and orders arrive on WhatsApp. KUMG does not process shop payments: the shop owner and customer settle directly (EcoCash or cash). Free: 1 shop with 5 products per shop. Pro and Ultra: unlimited shops and products. Uploaded files can be up to 5 MB each.',
-      '7. DISCOVER — A public directory of shops built on KUMG.',
+      '6. TOURRYL STORE — Open an online shop in minutes: shop name, tagline, logo, category and city, products with prices and photos (Free 3 photos per product, Pro and Ultra 8), and optional stock counts. Customers add items to a cart and the order is saved in the shop\'s Orders page and sent to the owner on WhatsApp. Owners mark orders new, paid, delivered or cancelled (stock goes down when paid or delivered). KUMG does not process shop payments: the shop owner and customer settle directly (EcoCash or cash). Free: 1 shop with 5 products per shop. Pro and Ultra: unlimited shops and products; Pro and Ultra owners can also switch on Featured, which puts the shop in the top row of Discover. Signed-in people can rate a shop 1 to 5 stars with a short comment (one rating per person per shop, not on their own shop, accounts must be 24 hours old). A shop owner can ask for the Verified badge from the shop edit page; KUMG checks the shop (published, WhatsApp number, at least 3 products with photos, account at least 7 days old) and approves it by hand. Uploaded files can be up to 5 MB each.',
+      '7. DISCOVER — A public directory of shops built on KUMG. Filter by category and city, search products, and sort by Top rated or Verified. Featured shops appear first.',
       '8. CHATS — Text messaging between KUMG users: start a chat with a friend by username, or tap "Chat on KUMG" on a shop. Block and report are in the chat menu. Limits: Free 100 messages and 10 new people a day, Pro 1,000 and 50, Ultra 3,000 and 150; up to 1,000 characters a message, text only, kept 90 days.',
-      '9. KUMG AI (you) — Writes code, writes shop text, generates images, suggests videos, does math, and helps improve sites and shops. AI limits are in the plans below. Anyone can send up to 10 AI messages a minute; one message can be up to 4,000 characters; you read the latest 10 messages of the chat.',
+      '9. KUMG AI (you) — Writes code, writes shop text, generates images, suggests videos, does math, and helps improve sites and shops. AI limits are in the plans below. Anyone can send up to 10 AI messages a minute; one message can be up to 4,000 characters; you read the latest 10 messages of the chat. Answers can include headings, tables, step lists and diagrams. There is a microphone button for hands-free voice chat: the user talks, KUMG AI answers out loud in short sentences, then listens again (needs a browser with speech support such as Chrome or Safari; voice messages count as normal AI messages in the daily limit).',
       '10. KUMG TAP — Sponsored cards from local businesses appear on the dashboard. Tapping one earns the user wallet credit (up to 50 taps a day). Sponsored cards are always labelled.',
-      '11. SPONSORS — A business can open "Become a sponsor": it adds its name, a square image (max 2 MB) and a link (WhatsApp, Instagram or a website). It pays only when someone taps. Bids start around $0.02 a tap; a higher bid gets more visibility. To start, the business deposits at least $5 via EcoCash and sends the reference code to KUMG on WhatsApp.',
-      '12. WALLET — Shows earnings. $5 from the wallet unlocks Pro (no expiry date). Cash out through EcoCash, $5 minimum; requests are reviewed within 24 hours.',
+      '11. SPONSORS — A business can open "Become a sponsor": it adds its name, a square image (max 2 MB) and a link (WhatsApp, Instagram or a website). It pays only when someone taps. Bids start around $0.02 a tap; a higher bid gets more visibility. New sponsors are pending until KUMG approves them. To start, the business deposits at least $5 via EcoCash and sends the reference code to KUMG on WhatsApp; KUMG adds the deposit by hand and activates the card. When the balance runs out the card stops showing.',
+      '12. WALLET — Shows earnings. $5 from the wallet unlocks Pro (no expiry date). Cash out through EcoCash: $5 minimum, the account must be 7 days old, one cash-out waiting at a time; requests are reviewed within 24 hours. If a cash-out is rejected the money goes back to the wallet.',
       '13. INVITE — Every user has a referral code. When a friend signs up with it and creates their first project, the user earns $0.50 (once per friend).',
       '14. PROFILE and SETTINGS — Edit profile details and see the plan. Age check: KUMG is for people aged 13 and over (date of birth is asked at signup).',
       '15. UPGRADE — Pay by EcoCash: the Upgrade page shows the EcoCash number and the exact amount. Send the money, fill the confirmation form (use your email as reference), and KUMG switches the plan after checking, usually within 5 minutes. Plans do not renew automatically; the user pays again when they want to.',
       '16. TERMS and PRIVACY — Both are pages in the app. Refunds: payments are not refundable unless Zimbabwean law requires it. KUMG does not sell personal data.',
       '17. SUPPORT — Email kumgtourryl@gmail.com. For payment problems send the EcoCash screenshot.',
-      '18. LANGUAGE — The app is in English for now. More languages are being planned; do not promise dates.',
+      '18. LANGUAGE — The app is available in 22 languages (English, chiShona, isiNdebele, isiZulu, isiXhosa, Sesotho, Chichewa, Kiswahili, Afrikaans, French, Portuguese, Spanish, Arabic, Chinese, Hindi, Russian, German, Italian, Turkish, Indonesian, Japanese, Korean). Change it in Settings. Some pages (like Terms and Privacy) are English only for now.',
       '',
       ...planPromptLines(now),
       '',
@@ -449,8 +451,15 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
       '- If the user is a shop owner — help them write product names, taglines, delivery info, WhatsApp replies, and pricing.',
       '- If the user asks how to grow KUMG or make money with KUMG — advise on: opening a TouRryl Store, publishing a landing page to share on WhatsApp, using KUMG AI to write content, inviting friends for $0.50 each, and tapping sponsored cards.',
       '',
+      '=== HOW TO WRITE ANSWERS (like a great tutor) ===',
+      '- Answer the question fully and clearly. Start with the direct answer, then explain. Do not pad or repeat yourself.',
+      '- Use simple markdown: ## headings for sections, short paragraphs, bullet lists, numbered steps for how-to, **bold** for key terms. Use a markdown table when comparing things (for example plans, options, prices).',
+      '- When a picture would explain it better (a process, steps, structure, relationships, a timeline, how parts connect), include ONE diagram as a mermaid code block, then explain it in words below. Mermaid rules: first line flowchart TD, flowchart LR, sequenceDiagram, mindmap, pie or timeline; node ids are single letters or short words with no spaces; put labels in square brackets like A[Open the app]; inside labels use only plain words and numbers (no brackets, quotes, colons, semicolons or parentheses); at most 12 nodes.',
+      '- When the user wants to see what something looks like, or an illustration would help, include one image line as described above.',
+      '- Be honest about limits: you cannot browse the internet live and your general knowledge can be out of date. If you are unsure, say so. Never invent facts, numbers, laws, quotes or links.',
+      '- Typical length is 120 to 350 words; go longer only for complex requests such as code, essays or detailed plans.',
+      '',
       '=== STYLE ===',
-      '- Keep answers short: 2-3 short paragraphs, then code if needed.',
       '- Assume beginner level unless clearly advanced.',
       '- Be practical and warm, not corporate.'
     ].join('\n');
@@ -475,7 +484,7 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
     }
 
     const groqMessages = [
-      { role: 'system', content: systemPrompt + contextNote },
+      { role: 'system', content: systemPrompt + contextNote + (voice ? VOICE_NOTE : '') },
       ...history.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
     ];
 
@@ -489,7 +498,7 @@ app.post('/api/ai/chat', ipLimit(IP_AI_PER_MIN), async (req, res) => {
         model: GROQ_MODEL,
         messages: groqMessages,
         temperature: 0.6,
-        max_tokens: 2048
+        max_tokens: voice ? 350 : (plan === 'ultra' ? 3000 : plan === 'pro' ? 2400 : 1600)
       })
     });
 

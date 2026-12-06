@@ -124,6 +124,7 @@
     <div id="perksMsg" style="font-size:12.5px;margin-top:8px;color:var(--muted)"></div>
   </div>
 
+  <button class="btn-ghost btn-block" id="shareBtn" style="margin-top:12px;display:none">Share shop (QR code &amp; WhatsApp)</button>
   <button class="btn-ghost btn-block" id="productsBtn" style="margin-top:12px;display:none">Manage products</button>
 
   <div class="danger-zone" id="dangerZone" style="display:none">
@@ -137,7 +138,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/share.js"></script>
 <script src="js/analytics.js"></script>
+<script src="js/order-alerts.js"></script>
 <script>
 let userId = null;
 let shopId = null;
@@ -251,6 +254,7 @@ async function loadShop(){
   shopId = id;
   pageTitle.textContent = 'Edit shop';
   document.getElementById('productsBtn').style.display = 'block';
+  document.getElementById('shareBtn').style.display = 'block';
   document.getElementById('dangerZone').style.display = 'block';
 
   const { data, error } = await db.from('shops').select('*').eq('id', id).single();
@@ -325,6 +329,7 @@ async function save(publish){
       history.replaceState({}, '', 'store-edit.html?id=' + shopId);
       pageTitle.textContent = 'Edit shop';
       document.getElementById('productsBtn').style.display = 'block';
+  document.getElementById('shareBtn').style.display = 'block';
       document.getElementById('dangerZone').style.display = 'block';
 
       kumgTrack('create_shop', { name: name, publish: !!publish });
@@ -346,6 +351,11 @@ async function save(publish){
 document.getElementById('saveDraftBtn').addEventListener('click', function(){ save(false); });
 document.getElementById('savePublishBtn').addEventListener('click', function(){ save(true); });
 
+document.getElementById('shareBtn').addEventListener('click', function(){
+  var slug = slugEl.value.trim();
+  if (!slug){ toast('Save your shop first'); return; }
+  kumgShare({ url: kumgShopUrl(slug), title: nameEl.value.trim() || 'my shop' });
+});
 document.getElementById('productsBtn').addEventListener('click', function(){
   location.href = 'store-products.html?id=' + shopId;
 });

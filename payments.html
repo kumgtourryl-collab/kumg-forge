@@ -337,11 +337,8 @@ function render(list){
 
       if (action === 'markpaid'){
         if (!confirm('Mark this cash-out as paid? The user has been sent the money.')) return;
-        await db.from('redemptions').update({
-          status: 'approved',
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: adminId
-        }).eq('id', id);
+        var mp = await db.rpc('admin_set_cashout', { p_id: id, p_action: 'paid' });
+        if (mp.error){ toast(mp.error.message || 'Failed'); return; }
         toast('Marked as paid');
         load();
         return;
@@ -351,21 +348,8 @@ function render(list){
         if (!confirm('Reject this? Balance will be refunded (for cash outs).')) return;
 
         if (type === 'out'){
-          var red = await db.from('redemptions').select('user_id, amount_cents').eq('id', id).single();
-          if (red.data){
-            var w = await db.from('wallets').select('balance_cents').eq('user_id', red.data.user_id).single();
-            if (w.data){
-              await db.from('wallets').update({
-                balance_cents: (w.data.balance_cents || 0) + Number(red.data.amount_cents || 0),
-                updated_at: new Date().toISOString()
-              }).eq('user_id', red.data.user_id);
-            }
-          }
-          await db.from('redemptions').update({
-            status: 'rejected',
-            reviewed_at: new Date().toISOString(),
-            reviewed_by: adminId
-          }).eq('id', id);
+          var rj = await db.rpc('admin_set_cashout', { p_id: id, p_action: 'reject' });
+          if (rj.error){ toast(rj.error.message || 'Failed'); return; }
         } else {
           await db.from('manual_payments').update({
             status: 'rejected',
@@ -381,11 +365,8 @@ function render(list){
       if (action === 'reset'){
         if (!confirm('Reset this to pending?')) return;
         if (type === 'out'){
-          await db.from('redemptions').update({
-            status: 'pending',
-            reviewed_at: null,
-            reviewed_by: null
-          }).eq('id', id);
+          toast('Cash-outs cannot be reset (the money was already handled).');
+          return;
         } else {
           await db.from('manual_payments').update({
             status: 'pending',

@@ -1,5 +1,5 @@
 // KUMG Forge — Service Worker
-const CACHE = 'kumg-v15';
+const CACHE = 'kumg-v16';
 
 const ASSETS = [
   './',
@@ -21,7 +21,10 @@ const ASSETS = [
   './store-public.html',
   './discover.html',
   './sponsor-signup.html',
-  './sponsors.html',
+  './sponsor.html',
+  './owner.html',
+  './store-orders.html',
+  './sponsor-dashboard.html',
   './admin.html',
   './admin-analytics.html',
   './wallet.html',
@@ -43,6 +46,10 @@ const ASSETS = [
   './js/publish.js',
   './js/store.js',
   './js/tap.js',
+  './js/ai-rich.js',
+  './js/share.js',
+  './js/order-alerts.js',
+  './js/lang.js',
   './assets/icon-192.png',
   './assets/icon-512.png'
 ];
@@ -85,4 +92,28 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(req))
   );
+});
+
+// ---- Push alerts (new orders) ----
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) {}
+  e.waitUntil(self.registration.showNotification(d.title || 'KUMG', {
+    body: d.body || '',
+    icon: './assets/icon-192.png',
+    badge: './assets/icon-192.png',
+    tag: d.tag || 'kumg',
+    data: { url: d.url || './index.html' }
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL((e.notification.data && e.notification.data.url) || './index.html', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) {
+      if (c.url.split('#')[0] === target && 'focus' in c) return c.focus();
+    }
+    return self.clients.openWindow(target);
+  }));
 });

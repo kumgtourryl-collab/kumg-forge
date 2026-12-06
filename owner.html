@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Owner Panel — KUMG Forge</title>
+<script>
+(function(){
+  var t = localStorage.getItem('kumg_theme');
+  if (t === 'light') document.documentElement.setAttribute('data-theme','light');
+})();
+</script>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding-bottom:4px}
+  .tab{flex:0 0 auto;background:var(--card);border:1px solid var(--line);color:var(--mint);border-radius:999px;padding:8px 13px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+  .tab.on{background:var(--green);color:#04140C;border-color:var(--green)}
+  .tab .n{display:inline-block;min-width:18px;margin-left:5px;padding:1px 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:11px}
+  .tab .n.zero{background:var(--line);color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;font-size:13.5px}
+  .card h3{margin:0 0 4px;font-size:15px;word-break:break-word}
+  .meta{color:var(--muted);font-size:12px;line-height:1.5;margin:2px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .row .btn,.row .btn-ghost{font-size:13px;padding:9px 13px}
+  .pill{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--deep);color:var(--mint);margin-left:6px;vertical-align:middle}
+  .pill.warn{background:#7a5a10;color:#fff}.pill.bad{background:var(--danger);color:#fff}
+  .ok{color:var(--green)}.bad{color:var(--danger)}
+  .chatx{background:var(--black);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;max-height:200px;overflow:auto;font-size:12.5px}
+  .chatx p{margin:3px 0;word-break:break-word}.chatx b{color:var(--green)}
+  input.amt{width:96px;background:var(--black);border:1px solid var(--line);color:var(--mint);border-radius:10px;padding:9px;font-size:14px;font-family:inherit}
+  .empty{color:var(--muted);text-align:center;padding:28px 8px;font-size:13.5px}
+  .note{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;color:var(--muted);font-size:12px;margin-bottom:12px;line-height:1.5}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <a href="admin.html" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none">
+      <div class="logo">K</div>
+      <div>KUMG <span class="accent">Owner</span></div>
+    </a>
+  </div>
+  <div class="actions">
+    <button class="btn-ghost" onclick="location.href='admin.html'" style="font-size:13px;padding:8px 12px">Back</button>
+  </div>
+</header>
+
+<main class="container" style="max-width:640px">
+  <h1 class="page-title">Owner Panel</h1>
+  <p class="page-sub">Approve, pay and moderate. Everything waiting for you is here.</p>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-t="cashouts">Cash-outs<span class="n zero" id="n-cashouts">0</span></button>
+    <button class="tab" data-t="sponsors">Sponsors<span class="n zero" id="n-sponsors">0</span></button>
+    <button class="tab" data-t="verify">Verify shops<span class="n zero" id="n-verify">0</span></button>
+    <button class="tab" data-t="reports">Reports<span class="n zero" id="n-reports">0</span></button>
+    <button class="tab" data-t="upgrades">Upgrades<span class="n zero" id="n-upgrades">0</span></button>
+  </div>
+  <div id="view"><div class="empty">Loading…</div></div>
+</main>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/owner-guard.js"></script>
+<script>
+var cur = 'cashouts';
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(m){ var t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(function(){ t.classList.remove('show'); }, 2600); }
+function ago(iso){ if (!iso) return ''; var s = Math.floor((Date.now() - new Date(iso).getTime())/1000);
+  if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s/60) + 'm ago'; if (s < 86400) return Math.floor(s/3600) + 'h ago'; return Math.floor(s/86400) + 'd ago'; }
+function usd(c){ return '$' + (Number(c || 0) / 100).toFixed(2); }
+function view(){ return document.getElementById('view'); }
+function empty(t){ return '<div class="empty">' + t + '</div>'; }
+function fail(e){ view().innerHTML = empty('Could not load: ' + esc((e && e.message) || e) + '<br><br>Did you run owner-update.sql in Supabase?'); }
+
+async function counts(){
+  var r = await db.rpc('admin_counts');
+  if (r.error || !r.data) return;
+  ['cashouts','sponsors','verify','reports','upgrades'].forEach(function(k){
+    var el = document.getElementById('n-' + k); var n = Number(r.data[k] || 0);
+    el.textContent = n; el.className = 'n' + (n ? '' : ' zero');
+  });
+}
+
+async function showCashouts(){
+  var r = await db.rpc('admin_cashouts'); if (r.error) return fail(r.error);
+  var rows = r.data || [];
+  var h = '<div class="note">Send the money by EcoCash first, then press <b>Mark paid</b>. Reject gives the money back to the user\'s wallet.</div>';
+  if (!rows.length) { view().innerHTML = h + empty('No cash-outs waiting.'); return; }
+  view().innerHTML = h + rows.map(function(c){
+    var warn = [];
+    if (c.account_age_days < 7) warn.push('account only ' + c.account_age_days + ' days old');
+    if (Number(c.taps) < 5) warn.push('only ' + c.taps + ' taps ever');
+    if (!c.deducted) warn.push('old request: balance is taken off when you press Mark paid');
+    return '<div class="card"><h3>' + usd(c.amount_cents) + ' to ' + esc(c.ecocash_to) + '</h3>' +
+      '<div class="meta">' + esc(c.email || '') + ' · @' + esc(c.username || '—') + '</div>' +
+      '<div class="meta">Wallet now ' + usd(c.wallet_cents) + ' · earned ever ' + usd(c.lifetime_cents) + ' · ' + c.taps + ' taps · account ' + c.account_age_days + ' days · asked ' + ago(c.submitted_at) + '</div>' +
+      (warn.length ? '<div class="meta bad">Check: ' + esc(warn.join('; ')) + '</div>' : '') +
+      '<div class="row"><button class="btn" data-a="paid" data-id="' + esc(c.id) + '">Mark paid</button>' +
+      '<button class="btn-ghost" data-a="reject" data-id="' + esc(c.id) + '">Reject</button></div></div>';
+  }).join('');
+}
+
+async function showSponsors(){
+  var r = await db.from('sponsors').select('id,business_name,contact_whatsapp,contact_email,card_title,card_description,target_url,bid_per_tap,balance,status,created_at').order('created_at', { ascending: false }).limit(80);
+  if (r.error) return fail(r.error);
+  var rows = (r.data || []).slice().sort(function(a, b){ return (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1); });
+  var h = '<div class="note">New sponsors arrive as <b>pending</b> with $0. When their deposit reaches you (EcoCash), press <b>Add deposit</b> with the amount, then <b>Approve</b>. Users earn half of each tap.</div>';
+  if (!rows.length) { view().innerHTML = h + empty('No sponsors yet.'); return; }
+  view().innerHTML = h + rows.map(function(s){
+    var st = s.status || 'pending';
+    var acts = '';
+    if (st === 'pending') acts = '<button class="btn" data-sa="approve" data-id="' + esc(s.id) + '">Approve</button><button class="btn-ghost" data-sa="reject" data-id="' + esc(s.id) + '">Reject</button>';
+    else if (st === 'active') acts = '<button class="btn-ghost" data-sa="pause" data-id="' + esc(s.id) + '">Pause</button>';
+    else acts = '<button class="btn-ghost" data-sa="resume" data-id="' + esc(s.id) + '">Activate</button>';
+    return '<div class="card"><h3>' + esc(s.business_name) + '<span class="pill ' + (st === 'active' ? '' : st === 'pending' ? 'warn' : 'bad') + '">' + esc(st) + '</span></h3>' +
+      '<div class="meta">' + esc(s.card_title || '') + ' — ' + esc(s.card_description || '') + '</div>' +
+      '<div class="meta">WhatsApp ' + esc(s.contact_whatsapp || '—') + ' · ' + esc(s.contact_email || '') + '</div>' +
+      '<div class="meta"><a href="' + (/^https?:\/\//i.test(s.target_url || '') ? esc(s.target_url) : '#') + '" target="_blank" rel="noopener noreferrer">' + esc(s.target_url || '') + '</a></div>' +
+      '<div class="meta">Bid $' + Number(s.bid_per_tap).toFixed(2) + ' per tap · balance <b class="' + (Number(s.balance) < Number(s.bid_per_tap) ? 'bad' : 'ok') + '">$' + Number(s.balance).toFixed(2) + '</b> · joined ' + ago(s.created_at) + '</div>' +
+      '<div class="row">' + acts + '</div>' +
+      '<div class="row"><input class="amt" type="number" step="0.01" placeholder="$ amount" id="amt-' + esc(s.id) + '">' +
+      '<button class="btn-ghost" data-top="' + esc(s.id) + '">Add deposit</button></div></div>';
+  }).join('');
+}
+
+async function showVerify(){
+  var r = await db.rpc('admin_verify_queue'); if (r.error) return fail(r.error);
+  var rows = r.data || [];
+  var h = '<div class="note">Before you verify: open the shop, check the WhatsApp number answers, the products are real, and it is a real person or business.</div>';
+  if (!rows.length) { view().innerHTML = h + empty('No shops waiting.'); return; }
+  view().innerHTML = h + rows.map(function(s){
+    return '<div class="card"><h3>' + esc(s.name) + (s.verified ? '<span class="pill">verified</span>' : '<span class="pill warn">waiting</span>') + '</h3>' +
+      '<div class="meta">' + esc([s.category, s.city].filter(Boolean).join(' · ') || 'No category') + ' · ' + s.product_count + ' products · WhatsApp ' + esc(s.whatsapp || '—') + '</div>' +
+      (s.requested ? '<div class="meta">Asked ' + ago(s.requested) + '</div>' : '') +
+      '<div class="row"><a class="btn-ghost" style="padding:9px 13px;font-size:13px;border-radius:14px" target="_blank" href="store-public.html?slug=' + encodeURIComponent(s.slug) + '">Open shop</a>' +
+      (s.verified ? '<button class="btn-ghost" data-v="0" data-id="' + esc(s.id) + '">Remove badge</button>'
+                  : '<button class="btn" data-v="1" data-id="' + esc(s.id) + '">Verify</button><button class="btn-ghost" data-v="0" data-id="' + esc(s.id) + '">Decline</button>') +
+      '</div></div>';
+  }).join('');
+}
+
+async function showReports(){
+  var r = await db.rpc('admin_reports'); if (r.error) return fail(r.error);
+  var rows = r.data || [];
+  var h = '<div class="note">A report shows the last messages of that chat. <b>Ban from chat</b> stops that person starting chats or sending messages. You can undo it.</div>';
+  if (!rows.length) { view().innerHTML = h + empty('No reports.'); return; }
+  view().innerHTML = h + rows.map(function(c){
+    var ex = (c.excerpt || []).map(function(m){ return '<p><b>' + (m.from === 'reported' ? 'Reported' : 'Reporter') + ':</b> ' + esc(m.text) + '</p>'; }).join('');
+    return '<div class="card"><h3>' + esc(c.reported_name) + ' reported by ' + esc(c.reporter_name) + '<span class="pill ' + (c.status === 'open' ? 'warn' : '') + '">' + esc(c.status) + '</span>' + (c.reported_banned ? '<span class="pill bad">banned</span>' : '') + '</h3>' +
+      '<div class="meta">' + ago(c.created_at) + ' · reason: ' + esc(c.reason || '—') + '</div>' +
+      '<div class="chatx">' + (ex || '<p>No messages saved.</p>') + '</div>' +
+      '<div class="row">' +
+      (c.reported_banned ? '<button class="btn-ghost" data-ban="0" data-u="' + esc(c.reported_id) + '">Unban</button>' : '<button class="btn" data-ban="1" data-u="' + esc(c.reported_id) + '">Ban from chat</button>') +
+      (c.status === 'open' ? '<button class="btn-ghost" data-rep="resolved" data-id="' + c.id + '">Resolved</button><button class="btn-ghost" data-rep="dismissed" data-id="' + c.id + '">Dismiss</button>' : '') +
+      '</div></div>';
+  }).join('');
+}
+
+async function showUpgrades(){
+  var n = document.getElementById('n-upgrades').textContent;
+  view().innerHTML = '<div class="card"><h3>Pro / Ultra upgrade payments</h3><div class="meta">' + esc(n) + ' waiting. Approving an upgrade is done on the Payments page.</div><div class="row"><a class="btn" style="padding:9px 13px;font-size:13px;border-radius:14px" href="payments.html">Open Payments</a></div></div>';
+}
+
+var views = { cashouts: showCashouts, sponsors: showSponsors, verify: showVerify, reports: showReports, upgrades: showUpgrades };
+async function go(t){
+  cur = t;
+  document.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
+  view().innerHTML = empty('Loading…');
+  try { await views[t](); } catch (e){ fail(e); }
+}
+async function refresh(){ await counts(); await go(cur); }
+async function act(p, ok, busy){
+  if (busy) busy.disabled = true;
+  var r = await p;
+  if (r.error){ toast(r.error.message || 'Failed'); if (busy) busy.disabled = false; return; }
+  toast(ok); refresh();
+}
+
+document.getElementById('tabs').addEventListener('click', function(e){
+  var b = e.target.closest('.tab'); if (b) go(b.dataset.t);
+});
+view().addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b) return;
+  var id = b.dataset.id;
+  if (b.dataset.a){
+    if (b.dataset.a === 'paid' && !confirm('Have you sent the money by EcoCash? Mark as paid?')) return;
+    if (b.dataset.a === 'reject' && !confirm('Reject and give the money back to the user\'s wallet?')) return;
+    act(db.rpc('admin_set_cashout', { p_id: id, p_action: b.dataset.a }), b.dataset.a === 'paid' ? 'Marked as paid' : 'Rejected and refunded', b);
+  } else if (b.dataset.sa){
+    act(db.rpc('admin_set_sponsor', { p_id: id, p_action: b.dataset.sa }), 'Done', b);
+  } else if (b.dataset.top){
+    var inp = document.getElementById('amt-' + b.dataset.top); var amt = parseFloat(inp && inp.value);
+    if (!amt || isNaN(amt)) { toast('Enter the amount first'); return; }
+    if (!confirm('Add $' + amt.toFixed(2) + ' to this sponsor? Only do this after the money reached you.')) return;
+    act(db.rpc('admin_sponsor_topup', { p_id: b.dataset.top, p_amount: amt, p_note: 'owner panel' }), 'Deposit added', b);
+  } else if (b.dataset.v !== undefined){
+    var on = b.dataset.v === '1';
+    if (!on && !confirm('Remove or decline this verification?')) return;
+    act(db.rpc('admin_set_verified', { p_shop: id, p_on: on }), on ? 'Shop verified' : 'Updated', b);
+  } else if (b.dataset.ban !== undefined){
+    var ban = b.dataset.ban === '1';
+    if (ban && !confirm('Ban this person from chat?')) return;
+    act(db.rpc('admin_set_chat_ban', { p_user: b.dataset.u, p_on: ban }), ban ? 'Banned from chat' : 'Unbanned', b);
+  } else if (b.dataset.rep){
+    act(db.rpc('admin_resolve_report', { p_id: Number(id), p_status: b.dataset.rep }), 'Updated', b);
+  }
+});
+
+(async function(){
+  var s = await db.auth.getSession();
+  if (!s.data.session){ location.href = 'auth.html'; return; }
+  var me = await db.from('profiles').select('is_admin').eq('id', s.data.session.user.id).maybeSingle();
+  if (!me.data || !me.data.is_admin){ document.querySelector('main').innerHTML = '<div class="empty"><h3>Not allowed</h3><p>You are not an admin.</p></div>'; return; }
+  var q = (location.hash || '').replace('#', ''); if (views[q]) cur = q;
+  refresh();
+})();
+</script>
+</body>
+</html>

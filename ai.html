@@ -508,9 +508,17 @@ async function loadShops(){
 }
 
 var lastReply = '';
+window.kumgLastReason = '';
+window.kumgCallApi = async function(path, body){
+  try {
+    var r = await fetch(AI_API + path, { method: 'POST', headers: await authHeaders(), body: JSON.stringify(body || {}) });
+    var j = {}; try { j = await r.json(); } catch (e){}
+    return { ok: r.ok, status: r.status, json: j };
+  } catch (e){ return { ok: false, status: 0, json: {} }; }
+};
 async function send(text, opts){
   if (sending) return;
-  lastReply = '';
+  lastReply = ''; window.kumgLastReason = '';
   var isVoice = !!(opts && opts.voice);
   if (!text.trim() && !pendingAttachment) return;
 
@@ -545,7 +553,7 @@ async function send(text, opts){
     });
 
     var res = await fetch(AI_API + '/api/ai/chat', {
-      method: 'POST', headers: await authHeaders(),
+      method: 'POST', headers: await authHeaders(), signal: opts && opts.signal,
       body: JSON.stringify({
         messages: apiMessages,
         projectContext: {
@@ -555,11 +563,32 @@ async function send(text, opts){
           shops: userShops
         },
         voice: isVoice,
+        stream: isVoice,
+        callId: isVoice ? opts.callId : undefined,
         wantsImage: !isVoice && /generate|image|picture|photo|draw/i.test(text || '')
       })
     });
 
-    var json = await res.json();
+    var json;
+    if (isVoice && res.ok && (res.headers.get('content-type') || '').indexOf('text/event-stream') >= 0){
+      var full = '', usage = null, buf = '', rd = res.body.getReader(), dec = new TextDecoder();
+      while (true){
+        var c = await rd.read(); if (c.done) break;
+        buf += dec.decode(c.value, { stream: true });
+        var idx;
+        while ((idx = buf.indexOf('\n\n')) >= 0){
+          var ev = buf.slice(0, idx); buf = buf.slice(idx + 2);
+          if (ev.indexOf('data: ') !== 0) continue;
+          var d; try { d = JSON.parse(ev.slice(6)); } catch (e){ continue; }
+          if (d.t){ full += d.t; if (opts.onText) opts.onText(d.t); }
+          if (d.error && !full) full = d.error;
+          if (d.usage) usage = d.usage;
+        }
+      }
+      json = { reply: full || 'Sorry, no reply.', usage: usage };
+    } else {
+      json = await res.json();
+    }
     removeTyping();
 
     if (!res.ok){
@@ -568,10 +597,13 @@ async function send(text, opts){
         addMessage({ role: 'assistant', content: lastReply });
         return;
       }
+      window.kumgLastReason = json.reason || '';
       if (json.upgrade){
         kumgTrack('ai_hit_limit', { reason: json.reason });
         lastReply = json.error;
         addMessage({ role: 'assistant', content: json.error });
+      } else if (json.reason === 'call_over'){
+        lastReply = json.error;
       } else {
         lastReply = 'Error: ' + (json.error || 'Something went wrong.');
         addMessage({ role: 'assistant', content: lastReply });
@@ -584,8 +616,11 @@ async function send(text, opts){
     if (json.usage) showUsage(json.usage); else refreshUsage();
   } catch(err){
     removeTyping();
-    lastReply = 'Network error. Check your internet and try again.';
-    addMessage({ role: 'assistant', content: lastReply });
+    if (err && err.name === 'AbortError'){ lastReply = ''; }
+    else {
+      lastReply = 'Network error. Check your internet and try again.';
+      addMessage({ role: 'assistant', content: lastReply });
+    }
   } finally {
     sending = false;
     updateSendState();

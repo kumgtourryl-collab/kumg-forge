@@ -284,11 +284,8 @@ document.getElementById('cashConfirm').addEventListener('click', async function(
 
   try {
     var amountCents = Math.round(amountUsd * 100);
-    var upd = await db.from('wallets').update({ balance_cents: currentBalance - amountCents, updated_at: new Date().toISOString() }).eq('user_id', userId);
-    if (upd.error) throw upd.error;
-
-    var ins = await db.from('redemptions').insert({ user_id: userId, kind: 'cash', amount_cents: amountCents, ecocash_to: number, status: 'pending' });
-    if (ins.error) throw ins.error;
+    var rq = await db.rpc('request_cashout', { p_amount_cents: amountCents, p_number: number });
+    if (rq.error) throw rq.error;
 
     kumgTrack('request_cashout', { amount: amountUsd });
     toast('Payout requested');

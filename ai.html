@@ -206,6 +206,7 @@
 <script src="js/supabase.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/analytics.js"></script>
+<script src="js/ai-rich.js"></script>
 <script>
 const AI_API = 'https://kumg-forge.onrender.com';
 
@@ -342,10 +343,10 @@ function renderMessage(m){
 
   parts.forEach(function(p){
     if (p.type === 'text'){
-      var safe = escapeHtml(p.content).replace(/\n/g, '<br>');
-      var div = document.createElement('div');
-      div.innerHTML = safe;
-      wrap.appendChild(div);
+      if (window.kumgMd) wrap.appendChild(window.kumgMd(p.content));
+      else { var div = document.createElement('div'); div.innerHTML = escapeHtml(p.content).replace(/\n/g, '<br>'); wrap.appendChild(div); }
+    } else if (p.type === 'code' && p.lang === 'mermaid' && window.kumgDiagram){
+      wrap.appendChild(window.kumgDiagram(p.content));
     } else if (p.type === 'code'){
       var box = document.createElement('div');
       box.className = 'code-block';
@@ -363,6 +364,7 @@ function renderMessage(m){
       wrap.appendChild(w);
     }
   });
+  if (window.kumgSpeakButton && raw.length > 40) wrap.appendChild(window.kumgSpeakButton(raw));
   return wrap;
 }
 
@@ -505,8 +507,11 @@ async function loadShops(){
   } catch(err){ userShops = []; }
 }
 
-async function send(text){
+var lastReply = '';
+async function send(text, opts){
   if (sending) return;
+  lastReply = '';
+  var isVoice = !!(opts && opts.voice);
   if (!text.trim() && !pendingAttachment) return;
 
   sending = true;
@@ -549,7 +554,8 @@ async function send(text){
           js:   projectContext ? (projectContext.js   || '') : '',
           shops: userShops
         },
-        wantsImage: /generate|image|picture|photo|draw/i.test(text || '')
+        voice: isVoice,
+        wantsImage: !isVoice && /generate|image|picture|photo|draw/i.test(text || '')
       })
     });
 
@@ -558,23 +564,28 @@ async function send(text){
 
     if (!res.ok){
       if (res.status === 401){
-        addMessage({ role: 'assistant', content: 'Your sign-in has expired. Please sign in again.' });
+        lastReply = 'Your sign-in has expired. Please sign in again.';
+        addMessage({ role: 'assistant', content: lastReply });
         return;
       }
       if (json.upgrade){
         kumgTrack('ai_hit_limit', { reason: json.reason });
+        lastReply = json.error;
         addMessage({ role: 'assistant', content: json.error });
       } else {
-        addMessage({ role: 'assistant', content: 'Error: ' + (json.error || 'Something went wrong.') });
+        lastReply = 'Error: ' + (json.error || 'Something went wrong.');
+        addMessage({ role: 'assistant', content: lastReply });
       }
       return;
     }
 
+    lastReply = json.reply;
     addMessage({ role: 'assistant', content: json.reply });
     if (json.usage) showUsage(json.usage); else refreshUsage();
   } catch(err){
     removeTyping();
-    addMessage({ role: 'assistant', content: 'Network error. Check your internet and try again.' });
+    lastReply = 'Network error. Check your internet and try again.';
+    addMessage({ role: 'assistant', content: lastReply });
   } finally {
     sending = false;
     updateSendState();
@@ -582,6 +593,7 @@ async function send(text){
   }
 }
 
+window.kumgAiSend = async function(t, o){ await send(t, o); return lastReply; };
 sendBtn.addEventListener('click', function(){ send(inputEl.value); });
 inputEl.addEventListener('input', function(){
   inputEl.style.height = 'auto';

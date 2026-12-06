@@ -82,7 +82,7 @@ form.addEventListener('submit', async (e) => {
 
   try {
     if (mode === 'signup'){
-      const { data, error } = await db.auth.signUp({ email, password });
+      const { data, error } = await db.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname.replace(/[^\/]*$/, '') + 'auth.html' } });
       if (error) throw error;
 
       const identities = data?.user?.identities;

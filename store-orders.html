@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Orders — KUMG</title>
+<script>
+(function(){
+  var t = localStorage.getItem('kumg_theme');
+  if (t === 'light') document.documentElement.setAttribute('data-theme','light');
+})();
+</script>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .ord{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+  .ord .top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
+  .ord .when{font-size:12px;color:var(--muted)}
+  .ord .tot{font-weight:800;color:var(--green)}
+  .ord ul{margin:6px 0 10px;padding-left:18px;font-size:13.5px;line-height:1.5}
+  .ord select{width:100%}
+  .pill{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:999px;background:var(--line)}
+  .pill.new{background:#F5B301;color:#222}.pill.paid{background:var(--green);color:#04140C}.pill.delivered{background:#2f6fed;color:#fff}.pill.cancelled{background:#555;color:#fff}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <a href="store.html" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none">
+      <div class="logo">K</div>
+      <div>KUMG <span class="accent">Orders</span></div>
+    </a>
+  </div>
+  <div class="actions">
+    <button class="btn-ghost" id="backBtn" style="font-size:13px;padding:8px 12px">Products</button>
+  </div>
+</header>
+
+<main class="container" style="max-width:560px">
+  <h1 class="page-title" id="shopName">Orders</h1>
+  <p class="page-sub">Orders customers start from your shop page. Mark an order Paid or Delivered and your stock counts go down. Cancel it and they come back.</p>
+  <div id="list"><p style="color:var(--muted);text-align:center;padding:30px">Loading…</p></div>
+</main>
+
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script>
+var shopId = null;
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(m){ var t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(function(){ t.classList.remove('show'); }, 2400); }
+function money(a, c){ return (c || 'USD') + ' ' + Number(a || 0).toFixed(2); }
+
+async function load(){
+  var listEl = document.getElementById('list');
+  var r = await db.from('shop_orders').select('id, items, total, status, created_at, customer_whatsapp')
+    .eq('shop_id', shopId).order('created_at', { ascending: false }).limit(100);
+  if (r.error){ listEl.innerHTML = '<p style="color:var(--muted);text-align:center;padding:30px">Could not load orders.</p>'; return; }
+  var rows = r.data || [];
+  if (!rows.length){ listEl.innerHTML = '<p style="color:var(--muted);text-align:center;padding:30px">No orders yet. Share your shop link to get your first one.</p>'; return; }
+  listEl.innerHTML = rows.map(function(o){
+    var items = (o.items || []).map(function(i){ return '<li>' + esc(i.qty) + ' × ' + esc(i.name) + '</li>'; }).join('');
+    var cur = (o.items && o.items[0] && o.items[0].currency) || 'USD';
+    return '<div class="ord"><div class="top"><span class="pill ' + esc(o.status) + '">' + esc(o.status) + '</span><span class="when">' + new Date(o.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '</span></div>' +
+      '<div class="tot">' + money(o.total, cur) + '</div><ul>' + items + '</ul>' +
+      '<select data-id="' + esc(o.id) + '">' + ['new','paid','delivered','cancelled'].map(function(s){ return '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') + '</select></div>';
+  }).join('');
+  listEl.querySelectorAll('select').forEach(function(sel){
+    sel.addEventListener('change', async function(){
+      var x = await db.from('shop_orders').update({ status: sel.value }).eq('id', sel.dataset.id);
+      if (x.error){ toast(x.error.message || 'Could not update'); }
+      else toast('Updated');
+      load();
+    });
+  });
+}
+
+(async function(){
+  var s = await db.auth.getSession();
+  if (!s.data.session){ location.href = 'auth.html'; return; }
+  shopId = new URLSearchParams(location.search).get('id');
+  if (!shopId){ location.href = 'store.html'; return; }
+  document.getElementById('backBtn').addEventListener('click', function(){ location.href = 'store-products.html?id=' + shopId; });
+  var sh = await db.from('shops').select('name').eq('id', shopId).maybeSingle();
+  if (!sh.data){ location.href = 'store.html'; return; }
+  document.getElementById('shopName').textContent = sh.data.name + ' — orders';
+  load();
+})();
+</script>
+</body>
+</html>

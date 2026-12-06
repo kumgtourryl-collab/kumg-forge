@@ -338,7 +338,7 @@ $('submitBtn').addEventListener('click', async () => {
     created_by: null
   };
 
-  const ins = await db.from('sponsors').insert(payload).select().single();
+  const ins = await db.from('sponsors').insert(payload);
   if (ins.error){
     console.error(ins.error);
     toast(ins.error.message || 'Submit failed');

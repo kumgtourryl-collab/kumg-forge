@@ -323,7 +323,8 @@ function render(list){
         }
 
         var paidPlan = payment.data.plan === 'ultra' ? 'ultra' : 'pro';
-        await db.from('profiles').update({ plan: paidPlan }).eq('id', payment.data.user_id);
+        var gr = await db.rpc('admin_grant_plan', { p_user: payment.data.user_id, p_plan: paidPlan });
+        if (gr.error){ toast(gr.error.message || 'Could not upgrade'); btn.disabled = false; btn.textContent = 'Approve & upgrade'; return; }
         await db.from('manual_payments').update({
           status: 'approved',
           reviewed_at: new Date().toISOString(),

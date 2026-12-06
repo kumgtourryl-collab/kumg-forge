@@ -89,6 +89,19 @@
     padding: 10px 14px; border-radius: 8px; border: 0;
     font-weight: 800; font-size: 13px; cursor: pointer;
   }
+
+  .chips{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:4px}
+  .chip{flex:0 0 auto;background:var(--card);border:1px solid var(--line);color:var(--mint);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .chip.on{background:var(--green);color:#04140C;border-color:var(--green)}
+  .srch{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);color:var(--mint);border-radius:12px;padding:11px 12px;font-size:14px;font-family:inherit;margin-bottom:10px}
+  [data-theme="light"] .srch{background:#fff;color:#0A1F17}
+  .sp-status.paused{background:#7a5a10;color:#fff}.sp-status.pending{background:#7a5a10;color:#fff}.sp-status.rejected{background:var(--danger);color:#fff}
+  .sp-stats{grid-template-columns:repeat(3,1fr)}
+  .low{color:var(--danger)!important}
+  .hist{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6}
+  .sp-desc{font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.45;word-break:break-word}
+  .sp-actions{margin-top:8px}
+  .sp-actions.sub button{font-size:12px}
 </style>
 </head>
 <body>
@@ -106,10 +119,19 @@
 </header>
 
 <main class="container" style="max-width:640px">
-  <h1 class="page-title">Sponsor queue</h1>
+  <h1 class="page-title">Sponsors</h1>
   <p class="page-sub" id="summary">Loading…</p>
-
+  <div class="chips" id="chips">
+    <button class="chip on" data-f="all">All</button>
+    <button class="chip" data-f="pending">Pending</button>
+    <button class="chip" data-f="active">Active</button>
+    <button class="chip" data-f="paused">Paused</button>
+    <button class="chip" data-f="rejected">Rejected</button>
+    <button class="chip" data-f="low">Low balance</button>
+  </div>
+  <input class="srch" id="q" type="search" placeholder="Search business, WhatsApp, email" autocomplete="off">
   <div id="list"></div>
+  <p class="page-sub" style="margin-top:18px"><a href="owner.html">Owner Panel</a> · deposits are only added after the money reaches you.</p>
 </main>
 
 <div id="toast"></div>
@@ -118,154 +140,116 @@
 <script src="js/supabase.js"></script>
 <script src="js/owner-guard.js"></script>
 <script>
-function esc(s){
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-  });
-}
-function toast(msg){
-  const t = document.getElementById('toast');
-  t.textContent = msg; t.classList.add('show');
-  setTimeout(function(){ t.classList.remove('show'); }, 2200);
-}
+var ALL = [], STATS = {}, FILTER = 'all', OPEN = {};
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(m){ var t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(function(){ t.classList.remove('show'); }, 2400); }
+function money(n){ return '$' + Number(n || 0).toFixed(2); }
+function ago(iso){ if (!iso) return 'never'; var s = Math.floor((Date.now() - new Date(iso).getTime())/1000);
+  if (s < 3600) return Math.max(1, Math.floor(s/60)) + 'm ago'; if (s < 86400) return Math.floor(s/3600) + 'h ago'; return Math.floor(s/86400) + 'd ago'; }
+function st(s){ return s.status || (s.is_active ? 'active' : 'pending'); }
+function low(s){ return Number(s.balance) < Number(s.bid_per_tap); }
 
 async function load(){
-  const sess = await db.auth.getSession();
+  var sess = await db.auth.getSession();
   if (!sess.data.session){ location.href = 'auth.html'; return; }
-
-  const me = await db.from('profiles').select('is_admin').eq('id', sess.data.session.user.id).maybeSingle();
-  if (!me.data || !me.data.is_admin){
-    document.querySelector('main').innerHTML =
-      '<div class="empty"><h3>Not allowed</h3><p>Admin only.</p></div>';
-    return;
-  }
-
-  const { data, error } = await db
-    .from('sponsors')
-    .select('*')
-    .order('is_active', { ascending: true })
-    .order('created_at', { ascending: false });
-
-  if (error){
-    document.getElementById('list').innerHTML = '<div class="empty"><h3>Could not load</h3></div>';
-    return;
-  }
-
-  const sponsors = data || [];
-  const active = sponsors.filter(function(s){ return s.is_active; }).length;
-  const inactive = sponsors.length - active;
-  const totalBalance = sponsors.reduce(function(a, s){ return a + parseFloat(s.balance || 0); }, 0);
-
-  document.getElementById('summary').textContent =
-    active + ' active · ' + inactive + ' pending · $' + totalBalance.toFixed(2) + ' in balances';
-
-  render(sponsors);
+  var me = await db.from('profiles').select('is_admin').eq('id', sess.data.session.user.id).maybeSingle();
+  if (!me.data || !me.data.is_admin){ document.querySelector('main').innerHTML = '<div class="empty"><h3>Not allowed</h3><p>Admin only.</p></div>'; return; }
+  var r = await db.from('sponsors').select('*').order('created_at', { ascending: false });
+  if (r.error){ document.getElementById('list').innerHTML = '<div class="empty"><h3>Could not load</h3><p>' + esc(r.error.message) + '</p></div>'; return; }
+  ALL = r.data || [];
+  var ss = await db.rpc('admin_sponsor_stats');       // needs owner-update.sql
+  STATS = {};
+  (ss.data || []).forEach(function(x){ STATS[x.sponsor_id] = x; });
+  var live = ALL.filter(function(s){ return st(s) === 'active'; });
+  var pend = ALL.filter(function(s){ return st(s) === 'pending'; }).length;
+  var tot = ALL.reduce(function(a, s){ return a + Number(s.balance || 0); }, 0);
+  document.getElementById('summary').textContent = live.length + ' active · ' + pend + ' pending · ' + money(tot) + ' in balances';
+  render();
 }
 
-function render(list){
-  const el = document.getElementById('list');
-  if (!list.length){
-    el.innerHTML = '<div class="empty"><h3>No sponsors yet</h3><p>Share the sponsor signup link.</p></div>';
-    return;
-  }
-
+function render(){
+  var q = document.getElementById('q').value.trim().toLowerCase();
+  var list = ALL.filter(function(s){
+    if (FILTER === 'low'){ if (!(st(s) === 'active' && low(s))) return false; }
+    else if (FILTER !== 'all' && st(s) !== FILTER) return false;
+    if (!q) return true;
+    return [s.business_name, s.contact_whatsapp, s.contact_email, s.card_title].join(' ').toLowerCase().indexOf(q) >= 0;
+  }).sort(function(a, b){ return (st(a) === 'pending' ? 0 : 1) - (st(b) === 'pending' ? 0 : 1); });
+  var el = document.getElementById('list');
+  if (!list.length){ el.innerHTML = '<div class="empty"><h3>Nothing here</h3><p>Try another filter.</p></div>'; return; }
   el.innerHTML = list.map(function(s){
-    const initial = (s.business_name || '?')[0].toUpperCase();
-    const img = s.card_image_url
-      ? '<img src="' + esc(s.card_image_url) + '" alt="">'
-      : initial;
-
-    return `
-      <div class="sp-card ${s.is_active ? '' : 'inactive'}" data-id="${s.id}">
-        <div class="sp-head">
-          <div class="sp-img">${img}</div>
-          <div class="sp-info">
-            <div class="nm">${esc(s.business_name)}</div>
-            <div class="title">${esc(s.card_title || '')}</div>
-            <div class="meta">${esc(s.contact_whatsapp || '')} · ${esc(s.category || 'uncategorised')}</div>
-          </div>
-          <span class="sp-status ${s.is_active ? 'active' : 'inactive'}">
-            ${s.is_active ? 'Active' : 'Pending'}
-          </span>
-        </div>
-
-        <div class="sp-stats">
-          <div class="sp-stat">
-            <div class="v">$${parseFloat(s.balance || 0).toFixed(2)}</div>
-            <div class="l">Balance</div>
-          </div>
-          <div class="sp-stat">
-            <div class="v">$${parseFloat(s.bid_per_tap || 0).toFixed(2)}</div>
-            <div class="l">Bid</div>
-          </div>
-          <div class="sp-stat">
-            <div class="v">${new Date(s.created_at).toLocaleDateString()}</div>
-            <div class="l">Created</div>
-          </div>
-        </div>
-
-        <div class="sp-actions">
-          ${s.is_active
-            ? '<button class="danger" data-action="deactivate">Deactivate</button>'
-            : '<button class="primary" data-action="activate">Activate</button>'}
-          <button class="ghost" data-action="topup">Top up</button>
-          ${s.target_url ? '<a class="ghost" href="' + esc(s.target_url) + '" target="_blank" rel="noopener">Visit</a>' : ''}
-        </div>
-
-        <div class="topup" id="topup-${s.id}">
-          <input type="number" step="0.01" min="0.01" placeholder="Amount USD" data-topup-input>
-          <button data-action="topup-save">Add</button>
-        </div>
-      </div>
-    `;
+    var status = st(s), x = STATS[s.id] || {};
+    var img = s.card_image_url ? '<img src="' + esc(s.card_image_url) + '" alt="">' : esc((s.business_name || '?')[0].toUpperCase());
+    var acts = status === 'pending' ? '<button class="primary" data-a="approve">Approve</button><button class="danger" data-a="reject">Reject</button>'
+             : status === 'active' ? '<button class="danger" data-a="pause">Pause</button>'
+             : '<button class="primary" data-a="resume">Activate</button>';
+    var url = /^https?:\/\//i.test(s.target_url || '') ? s.target_url : '';
+    return '<div class="sp-card ' + (status === 'active' ? '' : 'inactive') + '" data-id="' + esc(s.id) + '">' +
+      '<div class="sp-head"><div class="sp-img">' + img + '</div><div class="sp-info"><div class="nm">' + esc(s.business_name) + '</div>' +
+      '<div class="title">' + esc(s.card_title || '') + '</div>' +
+      '<div class="meta">' + esc(s.contact_whatsapp || '—') + (s.contact_email ? ' · ' + esc(s.contact_email) : '') + ' · ' + esc(s.category || 'uncategorised') + (s.location ? ' · ' + esc(s.location) : '') + '</div></div>' +
+      '<span class="sp-status ' + status + '">' + status + '</span></div>' +
+      (s.card_description ? '<p class="sp-desc">' + esc(s.card_description) + '</p>' : '') +
+      '<div class="sp-stats">' +
+        '<div class="sp-stat"><div class="v ' + (low(s) ? 'low' : '') + '">' + money(s.balance) + '</div><div class="l">Balance</div></div>' +
+        '<div class="sp-stat"><div class="v">' + money(s.bid_per_tap) + '</div><div class="l">Bid / tap</div></div>' +
+        '<div class="sp-stat"><div class="v">' + (x.taps || 0) + '</div><div class="l">Taps</div></div>' +
+        '<div class="sp-stat"><div class="v">' + (x.taps_7d || 0) + '</div><div class="l">Last 7 days</div></div>' +
+        '<div class="sp-stat"><div class="v">' + money(x.deposited) + '</div><div class="l">Deposited</div></div>' +
+        '<div class="sp-stat"><div class="v">' + money((x.paid_out_cents || 0) / 100) + '</div><div class="l">Paid to users</div></div>' +
+      '</div>' +
+      '<div class="meta" style="margin-bottom:8px">Joined ' + new Date(s.created_at).toLocaleDateString() + ' · last tap ' + ago(x.last_tap) + '</div>' +
+      '<div class="sp-actions">' + acts + '<button class="ghost" data-a="topup">Deposit</button>' + (url ? '<a class="ghost" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Visit</a>' : '') + '</div>' +
+      '<div class="sp-actions sub"><button class="ghost" data-a="bid">Change bid</button><button class="ghost" data-a="hist">Deposit history</button></div>' +
+      '<div class="topup' + (OPEN[s.id] === 'topup' ? ' show' : '') + '"><input type="number" step="0.01" placeholder="Amount USD (minus to correct)" data-in="topup"><button data-a="topup-save">Add</button></div>' +
+      '<div class="topup' + (OPEN[s.id] === 'bid' ? ' show' : '') + '"><input type="number" step="0.01" min="0.01" max="5" placeholder="New bid per tap" data-in="bid"><button data-a="bid-save">Save</button></div>' +
+      '<div class="hist" data-hist style="display:' + (OPEN[s.id] === 'hist' ? 'block' : 'none') + '">Loading…</div>' +
+    '</div>';
   }).join('');
-
-  el.querySelectorAll('[data-action]').forEach(function(btn){
-    btn.addEventListener('click', async function(){
-      const card = btn.closest('.sp-card');
-      const id = card.dataset.id;
-      const action = btn.dataset.action;
-
-      if (action === 'topup'){
-        document.getElementById('topup-' + id).classList.toggle('show');
-        return;
-      }
-
-      if (action === 'activate'){
-        const upd = await db.from('sponsors').update({ is_active: true }).eq('id', id);
-        if (upd.error){ toast(upd.error.message); return; }
-        toast('Activated');
-        load();
-        return;
-      }
-
-      if (action === 'deactivate'){
-        if (!confirm('Deactivate this sponsor?')) return;
-        const upd = await db.from('sponsors').update({ is_active: false }).eq('id', id);
-        if (upd.error){ toast(upd.error.message); return; }
-        toast('Deactivated');
-        load();
-        return;
-      }
-
-      if (action === 'topup-save'){
-        const input = card.querySelector('[data-topup-input]');
-        const amt = parseFloat(input.value);
-        if (isNaN(amt) || amt <= 0){ toast('Enter a valid amount'); return; }
-
-        const cur = await db.from('sponsors').select('balance').eq('id', id).single();
-        if (cur.error){ toast(cur.error.message); return; }
-        const newBal = parseFloat(cur.data.balance || 0) + amt;
-
-        const upd = await db.from('sponsors').update({ balance: newBal }).eq('id', id);
-        if (upd.error){ toast(upd.error.message); return; }
-        toast('Balance updated to $' + newBal.toFixed(2));
-        load();
-      }
-    });
-  });
+  Object.keys(OPEN).forEach(function(id){ if (OPEN[id] === 'hist') hist(id); });
 }
 
+async function hist(id){
+  var card = document.querySelector('.sp-card[data-id="' + id + '"]'); if (!card) return;
+  var box = card.querySelector('[data-hist]');
+  var r = await db.from('sponsor_topups').select('amount,note,created_at').eq('sponsor_id', id).order('created_at', { ascending: false }).limit(15);
+  box.innerHTML = (r.data && r.data.length) ? r.data.map(function(t){ return new Date(t.created_at).toLocaleDateString() + ' · ' + (t.amount > 0 ? '+' : '') + money(t.amount) + (t.note ? ' · ' + esc(t.note) : ''); }).join('<br>') : 'No deposits logged yet.';
+}
+
+async function run(p, ok){ var r = await p; if (r.error){ toast(r.error.message || 'Failed'); return false; } toast(ok); await load(); return true; }
+
+document.getElementById('list').addEventListener('click', async function(e){
+  var b = e.target.closest('button[data-a]'); if (!b) return;
+  var card = b.closest('.sp-card'), id = card.dataset.id, a = b.dataset.a;
+  var s = ALL.filter(function(x){ return x.id === id; })[0] || {};
+  if (a === 'topup' || a === 'bid' || a === 'hist'){
+    OPEN[id] = OPEN[id] === a ? null : a; render(); return;
+  }
+  if (a === 'approve' || a === 'resume'){
+    if (low(s) && !confirm('This sponsor has no balance yet, so their card will not show until you add a deposit. Activate anyway?')) return;
+    run(db.rpc('admin_set_sponsor', { p_id: id, p_action: a }), 'Activated'); return;
+  }
+  if (a === 'pause'){ if (!confirm('Pause this sponsor? Their card stops showing.')) return; run(db.rpc('admin_set_sponsor', { p_id: id, p_action: 'pause' }), 'Paused'); return; }
+  if (a === 'reject'){ if (!confirm('Reject this sponsor?')) return; run(db.rpc('admin_set_sponsor', { p_id: id, p_action: 'reject' }), 'Rejected'); return; }
+  if (a === 'topup-save'){
+    var amt = parseFloat(card.querySelector('[data-in="topup"]').value);
+    if (!amt || isNaN(amt)){ toast('Enter a valid amount'); return; }
+    if (!confirm((amt > 0 ? 'Add ' : 'Remove ') + money(Math.abs(amt)) + ' for ' + (s.business_name || 'this sponsor') + '? Only after the money reached you.')) return;
+    OPEN[id] = null; run(db.rpc('admin_sponsor_topup', { p_id: id, p_amount: amt, p_note: 'sponsors page' }), 'Balance updated'); return;
+  }
+  if (a === 'bid-save'){
+    var bid = parseFloat(card.querySelector('[data-in="bid"]').value);
+    if (!bid || isNaN(bid) || bid < 0.01 || bid > 5){ toast('Bid must be $0.01 to $5.00'); return; }
+    OPEN[id] = null; run(db.from('sponsors').update({ bid_per_tap: bid }).eq('id', id), 'Bid updated');
+  }
+});
+document.getElementById('chips').addEventListener('click', function(e){
+  var c = e.target.closest('.chip'); if (!c) return;
+  FILTER = c.dataset.f;
+  document.querySelectorAll('.chip').forEach(function(x){ x.classList.toggle('on', x === c); });
+  render();
+});
+document.getElementById('q').addEventListener('input', render);
 load();
 </script>
 </body>

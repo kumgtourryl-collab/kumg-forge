@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>My Sponsor Cards — KUMG Forge</title>
+<script>(function(){ try { if (localStorage.getItem('kumg_theme') === 'light') document.documentElement.setAttribute('data-theme','light'); } catch (e){} })();</script>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;font-size:13.5px}
+  .card h3{margin:0 0 4px;font-size:16px;word-break:break-word}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .st{background:var(--black);border:1px solid var(--line);border-radius:10px;padding:9px 6px;text-align:center}
+  .st .v{font-size:16px;font-weight:800}.st .l{font-size:10.5px;color:var(--muted);margin-top:2px}
+  .pill{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--green);color:#04140C;margin-left:6px;vertical-align:middle}
+  .pill.pending,.pill.paused{background:#7a5a10;color:#fff}.pill.rejected{background:var(--danger);color:#fff}
+  .meta{color:var(--muted);font-size:12px;line-height:1.5;margin:3px 0}
+  .low{color:var(--danger)}.empty{color:var(--muted);text-align:center;padding:30px 8px}
+  .note{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:6px}
+  .bar{height:8px;border-radius:99px;background:var(--black);border:1px solid var(--line);overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--green)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="logo">K</div><div>KUMG <span class="accent">Sponsors</span></div></div>
+  <div class="actions"><button class="btn-ghost" onclick="location.href='index.html'" style="font-size:13px;padding:8px 12px">Home</button></div>
+</header>
+<main class="container" style="max-width:560px">
+  <h1 class="page-title">My sponsor cards</h1>
+  <p class="page-sub">See how your card is doing. You only pay when someone taps.</p>
+  <div id="list"><div class="empty">Loading…</div></div>
+  <p style="margin-top:14px"><a href="sponsor-signup.html" class="btn-ghost" style="display:inline-block;padding:10px 14px;border-radius:14px;font-size:13px">+ Add another card</a></p>
+</main>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/settings.js"></script>
+<script>
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function money(n){ return '$' + Number(n || 0).toFixed(2); }
+function ago(iso){ if (!iso) return 'no taps yet'; var s = Math.floor((Date.now() - new Date(iso).getTime())/1000);
+  if (s < 3600) return Math.max(1, Math.floor(s/60)) + ' min ago'; if (s < 86400) return Math.floor(s/3600) + ' h ago'; return Math.floor(s/86400) + ' days ago'; }
+var NOTE = {
+  pending: 'We are checking your card. It goes live after KUMG adds your first deposit.',
+  active: 'Your card is live and shown to users.',
+  paused: 'Your card is paused. WhatsApp KUMG to turn it back on.',
+  rejected: 'This card was not approved. WhatsApp KUMG to ask why.'
+};
+(async function(){
+  var s = await db.auth.getSession();
+  var list = document.getElementById('list');
+  if (!s.data.session){ location.href = 'auth.html'; return; }
+  var r = await db.rpc('my_sponsor_stats');
+  if (r.error){ list.innerHTML = '<div class="empty">Could not load. ' + esc(r.error.message) + '</div>'; return; }
+  var rows = r.data || [];
+  if (!rows.length){
+    list.innerHTML = '<div class="empty">No sponsor cards on this account yet.<br><br><a class="btn" href="sponsor-signup.html" style="display:inline-block;padding:11px 18px;border-radius:14px">Become a sponsor</a></div>';
+    return;
+  }
+  list.innerHTML = rows.map(function(c){
+    var taps = Number(c.taps), left = c.bid_per_tap > 0 ? Math.floor(Number(c.balance) / Number(c.bid_per_tap)) : 0;
+    var low = c.status === 'active' && left < 10;
+    return '<div class="card"><h3>' + esc(c.business_name) + '<span class="pill ' + esc(c.status) + '">' + esc(c.status) + '</span></h3>' +
+      '<div class="meta">' + esc(NOTE[c.status] || '') + '</div>' +
+      '<div class="grid">' +
+      '<div class="st"><div class="v ' + (low ? 'low' : '') + '">' + money(c.balance) + '</div><div class="l">Balance</div></div>' +
+      '<div class="st"><div class="v">' + money(c.bid_per_tap) + '</div><div class="l">Bid per tap</div></div>' +
+      '<div class="st"><div class="v">' + left + '</div><div class="l">Taps left</div></div>' +
+      '<div class="st"><div class="v">' + taps + '</div><div class="l">Total taps</div></div>' +
+      '<div class="st"><div class="v">' + c.taps_7d + '</div><div class="l">Last 7 days</div></div>' +
+      '<div class="st"><div class="v">' + c.taps_today + '</div><div class="l">Today</div></div></div>' +
+      '<div class="meta">Total deposited ' + money(c.deposited) + ' · used ' + money(Math.max(0, c.spent)) + ' · last tap ' + ago(c.last_tap) + '</div>' +
+      (low ? '<div class="note low">Your balance is running low. When it runs out your card stops showing. Send a new deposit by EcoCash and WhatsApp KUMG the reference.</div>' : '') +
+      '</div>';
+  }).join('');
+})();
+</script>
+</body>
+</html>

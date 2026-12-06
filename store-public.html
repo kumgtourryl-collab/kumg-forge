@@ -391,7 +391,7 @@ function render(){
   rootEl.innerHTML = `
     <div class="shop-top">
       <div class="shop-logo">${logo}</div>
-      <h1>${escHtml(shop.name)}</h1>
+      <h1>${escHtml(shop.name)}${shop.verified ? ' <span title="Verified shop" style="font-size:.7em;vertical-align:middle;background:#2f9bff;color:#fff;border-radius:999px;padding:2px 8px;font-weight:800">✓ Verified</span>' : ''}</h1>
       ${shop.tagline ? `<p class="tagline">${escHtml(shop.tagline)}</p>` : ''}
       ${(shop.category || shop.city) ? `<p class="tagline" style="opacity:.8;font-size:12.5px">${escHtml([({food:'Food & drinks',fashion:'Fashion & beauty',tech:'Tech & electronics',services:'Services',education:'Education',health:'Health',home:'Home & garden',other:'Other'})[shop.category], shop.city].filter(Boolean).join(' · '))}</p>` : ''}
       <a class="wa-btn" href="${waLink}" target="_blank" rel="noopener">💬 Chat on WhatsApp</a>

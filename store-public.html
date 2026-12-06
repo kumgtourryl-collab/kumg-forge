@@ -276,6 +276,7 @@ function addToCart(id){
   const p = products.find(x => x.id === id);
   if (!p) return;
   if (!p.in_stock){ toast('Out of stock'); return; }
+  if (p.stock != null && (cart[id] || 0) >= p.stock){ toast('Only ' + p.stock + ' left'); return; }
   cart[id] = (cart[id] || 0) + 1;
   updateCartBar();
   toast(p.name + ' added');
@@ -301,13 +302,58 @@ function openProduct(id){
   ov.innerHTML = '<div style="background:var(--s-bg);color:var(--s-text);width:100%;max-width:560px;max-height:90vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))">' +
     gallery +
     '<h3 style="margin:0 0 4px;font-size:19px">' + escHtml(p.name) + '</h3>' +
-    '<div style="font-weight:800;color:var(--s-accent);font-size:17px;margin-bottom:8px">' + fmtMoney(p.price, p.currency) + (p.in_stock ? '' : ' <span style="font-size:11px;opacity:.7">Out of stock</span>') + '</div>' +
+    '<div style="font-weight:800;color:var(--s-accent);font-size:17px;margin-bottom:8px">' + fmtMoney(p.price, p.currency) + (p.in_stock ? '' : ' <span style="font-size:11px;opacity:.7">Out of stock</span>') + (p.in_stock && p.stock != null && p.stock <= 5 ? ' <span style="font-size:11px;opacity:.8">Only ' + p.stock + ' left</span>' : '') + '</div>' +
     (p.description ? '<p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:var(--s-muted)">' + escHtml(p.description) + '</p>' : '') +
     '<div style="display:flex;gap:8px"><button id="psClose" type="button" style="flex:1;padding:13px;border-radius:12px;border:1px solid var(--s-muted);background:transparent;color:inherit;font-weight:700;font-family:inherit">Close</button>' +
     '<button id="psAdd" type="button"' + (p.in_stock ? '' : ' disabled') + ' style="flex:2;padding:13px;border-radius:12px;border:0;background:var(--s-accent);color:#fff;font-weight:800;font-family:inherit;opacity:' + (p.in_stock ? 1 : .5) + '">Add to cart</button></div></div>';
   ov.style.display = 'flex';
   document.getElementById('psClose').onclick = () => { ov.style.display = 'none'; };
   document.getElementById('psAdd').onclick = () => { addToCart(p.id); ov.style.display = 'none'; };
+}
+
+async function openReviews(){
+  let ov = document.getElementById('revSheet');
+  if (!ov){
+    ov = document.createElement('div');
+    ov.id = 'revSheet';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:flex-end;justify-content:center';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
+  }
+  ov.style.display = 'flex';
+  ov.innerHTML = '<div style="background:var(--s-bg);color:var(--s-text);width:100%;max-width:560px;padding:20px">Loading…</div>';
+  const r = await db.rpc('shop_reviews', { p_shop: shop.id });
+  const list = r.data || [];
+  const sess = await db.auth.getSession();
+  const me = sess.data.session ? sess.data.session.user.id : null;
+  const mine = list.find(x => x.mine);
+  let stars = mine ? mine.stars : 0;
+  const starRow = n => [1,2,3,4,5].map(i => '<button type="button" data-s="' + i + '" style="background:none;border:0;font-size:30px;padding:0 3px;cursor:pointer;color:' + (i <= n ? '#F5B301' : 'inherit') + ';opacity:' + (i <= n ? 1 : .35) + '">★</button>').join('');
+  const own = me && me === shop.owner;
+  ov.innerHTML = '<div style="background:var(--s-bg);color:var(--s-text);width:100%;max-width:560px;max-height:90vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))">' +
+    '<h3 style="margin:0 0 10px;font-size:18px">Reviews</h3>' +
+    (own ? '<p style="font-size:13px;opacity:.7">You cannot rate your own shop.</p>' :
+      '<div id="rvStars" style="margin-bottom:8px">' + starRow(stars) + '</div>' +
+      '<textarea id="rvText" maxlength="200" rows="2" placeholder="Say something about this shop (optional)" style="width:100%;box-sizing:border-box;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' + escHtml(mine && mine.comment || '') + '</textarea>' +
+      '<div id="rvErr" style="color:#e55;font-size:13px;margin:6px 0"></div>' +
+      '<button id="rvSend" type="button" style="width:100%;padding:12px;border-radius:12px;border:0;background:var(--s-accent);color:#fff;font-weight:800;font-family:inherit;margin-bottom:14px">' + (mine ? 'Update my rating' : 'Submit rating') + '</button>') +
+    (list.length ? list.map(x => '<div style="padding:10px 0;border-top:1px solid rgba(128,128,128,.25)"><div style="font-size:13px"><b>' + escHtml(x.username) + '</b> <span style="color:#F5B301">' + '★'.repeat(x.stars) + '</span></div>' + (x.comment ? '<div style="font-size:13.5px;margin-top:3px;line-height:1.45">' + escHtml(x.comment) + '</div>' : '') + '</div>').join('') : '<p style="font-size:13px;opacity:.7">No reviews yet.</p>') +
+    '</div>';
+  const sEl = document.getElementById('rvStars');
+  if (sEl) sEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b){ stars = +b.dataset.s; sEl.innerHTML = starRow(stars); } });
+  const send = document.getElementById('rvSend');
+  if (send) send.addEventListener('click', async () => {
+    const err = document.getElementById('rvErr');
+    if (!me){ location.href = 'auth.html'; return; }
+    if (!stars){ err.textContent = 'Pick 1 to 5 stars.'; return; }
+    send.disabled = true;
+    const x = await db.rpc('rate_shop', { p_shop: shop.id, p_stars: stars, p_comment: document.getElementById('rvText').value });
+    if (x.error){ err.textContent = x.error.message; send.disabled = false; return; }
+    ov.style.display = 'none';
+    toast('Thanks for your rating');
+    const s2 = await db.from('shops').select('rating_avg, rating_count').eq('id', shop.id).maybeSingle();
+    if (s2.data){ shop.rating_avg = s2.data.rating_avg; shop.rating_count = s2.data.rating_count; document.getElementById('rateBtn').textContent = '★ ' + Number(shop.rating_avg).toFixed(1) + ' (' + shop.rating_count + ') · Reviews'; }
+  });
 }
 
 function render(){
@@ -351,6 +397,7 @@ function render(){
       <a class="wa-btn" href="${waLink}" target="_blank" rel="noopener">💬 Chat on WhatsApp</a>
       <button class="wa-btn" id="kumgChatBtn" type="button" style="margin-top:8px;border:0;cursor:pointer;font-family:inherit">💬 Chat on KUMG</button>
       <div id="kumgChatErr" style="font-size:12.5px;margin-top:6px"></div>
+      <button id="rateBtn" type="button" style="margin-top:10px;background:rgba(0,0,0,.22);border:0;color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${shop.rating_count ? '★ ' + Number(shop.rating_avg).toFixed(1) + ' (' + shop.rating_count + ') · Reviews' : '★ Be the first to rate'}</button>
       ${shop.delivery_info ? `<div class="delivery-info">🚚 ${escHtml(shop.delivery_info)}</div>` : ''}
     </div>
     <div class="shop-body">${productsHtml}</div>
@@ -366,6 +413,8 @@ function render(){
     location.href = 'chat-view.html?id=' + r.data;
   });
 
+  document.getElementById('rateBtn').addEventListener('click', openReviews);
+
   rootEl.querySelectorAll('.pcard').forEach(card => {
     card.addEventListener('click', () => openProduct(card.dataset.id));
   });
@@ -380,23 +429,30 @@ document.getElementById('closeCart').addEventListener('click', () => {
   cartBg.classList.remove('show');
 });
 
-document.getElementById('checkoutBtn').addEventListener('click', () => {
-  const items = Object.entries(cart).map(([pid, qty]) => {
+document.getElementById('checkoutBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('checkoutBtn');
+  let items = Object.entries(cart).map(([pid, qty]) => {
     const p = products.find(x => x.id === pid);
     return { name: p.name, price: p.price, currency: p.currency, qty };
   });
   if (!items.length){ toast('Cart empty'); return; }
+  if (!waNumber(shop.whatsapp)){ toast('Shop has no WhatsApp number'); return; }
+
+  // The server checks stock and prices and records the order
+  btn.disabled = true;
+  const r = await db.rpc('place_order', {
+    p_shop: shop.id,
+    p_items: Object.entries(cart).map(([pid, qty]) => ({ id: pid, qty: qty }))
+  });
+  btn.disabled = false;
+  if (r.error){
+    const notThere = r.error.code === 'PGRST202' || /place_order/.test(r.error.message || '') && /function/i.test(r.error.message || '');
+    if (!notThere){ toast(r.error.message || 'Could not place the order'); return; }
+  } else if (r.data && r.data.items){
+    items = r.data.items;
+  }
   const url = buildWhatsAppOrder(shop, items);
   if (!url){ toast('Shop has no WhatsApp number'); return; }
-
-  // Optional: log order
-  db.from('shop_orders').insert({
-    shop_id: shop.id,
-    customer_whatsapp: 'pending',
-    items: items,
-    total: cartTotal()
-  }).then(() => {}).catch(()=>{});
-
   location.href = url;
 });
 

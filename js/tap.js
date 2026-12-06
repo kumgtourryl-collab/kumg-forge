@@ -11,10 +11,10 @@ async function loadSponsorCard(){
 
   // Check daily tap cap
   const { data: todayCount } = await db.rpc('taps_today', { uid: session.user.id });
-  if ((todayCount || 0) >= 50){
+  if ((todayCount || 0) >= 20){
     cardEl.innerHTML = `
       <div style="font-size:12.5px;color:var(--muted);text-align:center;padding:10px">
-        You've reached today's tap limit (50). Come back tomorrow.
+        You've reached today's tap limit (20). Come back tomorrow.
       </div>`;
     return;
   }
@@ -78,7 +78,6 @@ function renderSponsorCard(cardEl, sponsor){
 
     try {
       const { data, error } = await db.rpc('record_tap', {
-        p_user_id: (await db.auth.getSession()).data.session.user.id,
         p_sponsor_id: sponsor.id
       });
 
@@ -87,6 +86,9 @@ function renderSponsorCard(cardEl, sponsor){
         btn.textContent = 'Tap to earn & visit';
         if (data?.reason === 'daily_limit') alert('You reached today\'s tap limit.');
         else if (data?.reason === 'sponsor_broke') alert('This sponsor ran out of balance.');
+        else if (data?.reason === 'new_account') alert('Taps open 48 hours after you sign up and confirm your email.');
+        else if (data?.reason === 'already_today') alert('You already tapped this sponsor today. Try another one or come back tomorrow.');
+        else if (data?.reason === 'too_fast') alert('Slow down a little. Wait 20 seconds between taps.');
         else alert('Could not record tap. Try again.');
         return;
       }

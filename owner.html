@@ -57,6 +57,7 @@
     <button class="tab" data-t="sponsors">Sponsors<span class="n zero" id="n-sponsors">0</span></button>
     <button class="tab" data-t="verify">Verify shops<span class="n zero" id="n-verify">0</span></button>
     <button class="tab" data-t="reports">Reports<span class="n zero" id="n-reports">0</span></button>
+    <button class="tab" data-t="sites">Sites<span class="n zero" id="n-sites">0</span></button>
     <button class="tab" data-t="upgrades">Upgrades<span class="n zero" id="n-upgrades">0</span></button>
   </div>
   <div id="view"><div class="empty">Loading…</div></div>
@@ -80,7 +81,7 @@ function fail(e){ view().innerHTML = empty('Could not load: ' + esc((e && e.mess
 async function counts(){
   var r = await db.rpc('admin_counts');
   if (r.error || !r.data) return;
-  ['cashouts','sponsors','verify','reports','upgrades'].forEach(function(k){
+  ['cashouts','sponsors','verify','reports','sites','upgrades'].forEach(function(k){
     var el = document.getElementById('n-' + k); var n = Number(r.data[k] || 0);
     el.textContent = n; el.className = 'n' + (n ? '' : ' zero');
   });
@@ -161,12 +162,26 @@ async function showReports(){
   }).join('');
 }
 
+async function showSites(){
+  var r = await db.rpc('admin_site_reports'); if (r.error) return fail(r.error);
+  var rows = r.data || [];
+  var h = '<div class="note">People report fake login pages, scams and bad content here. <b>Take down</b> switches the site off at once.</div>';
+  if (!rows.length) { view().innerHTML = h + empty('No site reports.'); return; }
+  view().innerHTML = h + rows.map(function(c){
+    return '<div class="card"><h3>' + esc(c.subdomain) + '<span class="pill ' + (c.status === 'open' ? 'warn' : '') + '">' + esc(c.status) + '</span>' + (c.live ? '' : '<span class="pill bad">offline</span>') + '</h3>' +
+      '<div class="meta">' + esc(c.reason) + '</div><div class="meta">' + ago(c.created_at) + ' · ' + c.reports_for_site + ' report(s) for this site</div>' +
+      '<div class="row"><a class="btn-ghost" style="padding:9px 13px;font-size:13px;border-radius:14px" target="_blank" rel="noopener" href="https://kumg-forge.onrender.com/s/' + encodeURIComponent(c.subdomain) + '">Look at it</a>' +
+      (c.live ? '<button class="btn" data-sit="unpublish" data-id="' + c.id + '">Take down</button>' : '') +
+      (c.status === 'open' ? '<button class="btn-ghost" data-sit="dismiss" data-id="' + c.id + '">Dismiss</button>' : '') + '</div></div>';
+  }).join('');
+}
+
 async function showUpgrades(){
   var n = document.getElementById('n-upgrades').textContent;
   view().innerHTML = '<div class="card"><h3>Pro / Ultra upgrade payments</h3><div class="meta">' + esc(n) + ' waiting. Approving an upgrade is done on the Payments page.</div><div class="row"><a class="btn" style="padding:9px 13px;font-size:13px;border-radius:14px" href="payments.html">Open Payments</a></div></div>';
 }
 
-var views = { cashouts: showCashouts, sponsors: showSponsors, verify: showVerify, reports: showReports, upgrades: showUpgrades };
+var views = { sites: showSites, cashouts: showCashouts, sponsors: showSponsors, verify: showVerify, reports: showReports, upgrades: showUpgrades };
 async function go(t){
   cur = t;
   document.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
@@ -206,6 +221,9 @@ view().addEventListener('click', function(e){
     var ban = b.dataset.ban === '1';
     if (ban && !confirm('Ban this person from chat?')) return;
     act(db.rpc('admin_set_chat_ban', { p_user: b.dataset.u, p_on: ban }), ban ? 'Banned from chat' : 'Unbanned', b);
+  } else if (b.dataset.sit){
+    if (b.dataset.sit === 'unpublish' && !confirm('Take this site down now?')) return;
+    act(db.rpc('admin_site_action', { p_id: Number(id), p_action: b.dataset.sit }), 'Done', b);
   } else if (b.dataset.rep){
     act(db.rpc('admin_resolve_report', { p_id: Number(id), p_status: b.dataset.rep }), 'Updated', b);
   }

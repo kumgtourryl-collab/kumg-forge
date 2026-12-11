@@ -164,13 +164,25 @@ function siteLimitText(plan, cap){
   return `Your ${plan === 'ultra' ? 'Ultra' : 'Pro'} plan includes ${cap} published sites. Unpublish a site first to publish this one.`;
 }
 
+// Counts come from usage_log, which users cannot erase. The older tables are counted too and the bigger number wins.
+async function logCount(userId, kind, sinceMs){
+  const r = await db.from('usage_log').select('id', { count: 'exact', head: true })
+    .eq('user_id', userId).eq('kind', kind).gte('created_at', new Date(sinceMs).toISOString());
+  return r.error ? 0 : (r.count || 0);
+}
 async function countAi(userId, sinceMs){
+  return Math.max(await countAiRows(userId, sinceMs), await logCount(userId, 'ai', sinceMs));
+}
+async function countImages(userId, sinceMs){
+  return Math.max(await countImageRows(userId, sinceMs), await logCount(userId, 'img', sinceMs));
+}
+async function countAiRows(userId, sinceMs){
   const { count, error } = await db.from('ai_messages').select('id', { count: 'exact', head: true })
     .eq('user_id', userId).eq('role', 'user').gte('created_at', new Date(sinceMs).toISOString());
   if (error) throw new Error('count ai_messages: ' + error.message);
   return count || 0;
 }
-async function countImages(userId, sinceMs){
+async function countImageRows(userId, sinceMs){
   const { count, error } = await db.from('ai_images').select('id', { count: 'exact', head: true })
     .eq('user_id', userId).gte('created_at', new Date(sinceMs).toISOString());
   if (error) throw new Error('count ai_images: ' + error.message);
@@ -770,26 +782,50 @@ app.post('/api/paynow/initiate', ipLimit(IP_SITE_PER_MIN), async (req, res) => {
 });
 
 app.post('/api/paynow/webhook', async (req, res) => {
+  // Never trust what this request says. We ask Paynow itself (using the poll link we saved) whether it was paid.
   try {
-    const body = req.body || {};
-    const status = (body.status || '').toLowerCase();
-    const reference = body.reference;
-    if (!reference) return res.status(400).send('Missing reference');
+    const reference = String((req.body || {}).reference || '').slice(0, 80);
+    if (!reference || !Paynow || !PAYNOW_ID || !PAYNOW_KEY) return res.status(400).send('Bad request');
 
-    const { data: payment } = await db.from('payments').select('id, user_id, status, plan')
+    const { data: payment } = await db.from('payments').select('id, user_id, status, plan, amount, poll_url')
       .eq('reference', reference).maybeSingle();
     if (!payment) return res.status(404).send('Unknown reference');
     if (payment.status === 'paid') return res.send('OK');
+    if (!payment.poll_url) return res.status(400).send('Not ready');
 
-    if (['paid','awaiting delivery','delivered'].includes(status)){
-      const newPlan = payment.plan === 'ultra' ? 'ultra' : 'pro';
-      await db.from('profiles').update({ plan: newPlan }).eq('id', payment.user_id);
-      await db.from('payments').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', payment.id);
-    } else if (['cancelled','failed'].includes(status)){
-      await db.from('payments').update({ status }).eq('id', payment.id);
+    const paynow = new Paynow(PAYNOW_ID, PAYNOW_KEY);
+    const status = await paynow.pollTransaction(payment.poll_url);
+    const state = String((status && status.status) || '').toLowerCase();
+    const paidOk = !!status && (typeof status.paid === 'function' ? status.paid() : ['paid', 'awaiting delivery', 'delivered'].includes(state));
+
+    if (paidOk){
+      const expected = payment.plan === 'ultra' ? 15 : 5;
+      const got = Number(status.amount);
+      if (Number.isFinite(got) && got + 0.001 < expected){
+        console.error('Paynow amount too small', reference, got, expected);
+        await db.from('payments').update({ status: 'failed' }).eq('id', payment.id);
+        return res.send('OK');
+      }
+      // claim it once, so a repeated call cannot give days twice
+      const claim = await db.from('payments').update({ status: 'paid', paid_at: new Date().toISOString() })
+        .eq('id', payment.id).neq('status', 'paid').select('id');
+      if (claim.data && claim.data.length){
+        const newPlan = payment.plan === 'ultra' ? 'ultra' : 'pro';
+        const pr = await db.from('profiles').select('plan, plan_expires_at').eq('id', payment.user_id).maybeSingle();
+        const oldPlan = pr.data && pr.data.plan, oldExp = pr.data && pr.data.plan_expires_at ? Date.parse(pr.data.plan_expires_at) : null;
+        const DAY = 86400000, now = Date.now();
+        let exp;
+        if (oldPlan === newPlan && oldExp && oldExp > now) exp = new Date(oldExp + 30 * DAY).toISOString();
+        else if (oldPlan === newPlan && !oldExp && oldPlan !== 'free') exp = null;   // old plan with no end date
+        else exp = new Date(now + 30 * DAY).toISOString();
+        await db.from('profiles').update({ plan: newPlan, plan_expires_at: exp }).eq('id', payment.user_id);
+      }
+    } else if (['cancelled', 'failed'].includes(state)){
+      await db.from('payments').update({ status: state }).eq('id', payment.id).neq('status', 'paid');
     }
     res.send('OK');
   } catch (err){
+    console.error('Paynow webhook error:', err && err.message);
     res.status(500).send('Error');
   }
 });
@@ -902,6 +938,7 @@ async function serveSite(req, res){
   else html = html + badge;
 
   res.set('Content-Type', 'text/html; charset=utf-8');
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()' });
   res.send(html);
 }
 

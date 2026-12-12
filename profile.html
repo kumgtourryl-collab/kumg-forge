@@ -322,6 +322,7 @@
 
     <label for="username">Username</label>
     <input id="username" type="text" placeholder="yourname" maxlength="30" autocapitalize="off" autocorrect="off">
+    <a id="pubLink" href="#" style="display:none;font-size:13px;font-weight:700">View my public page ›</a>
 
     <label for="bio">Bio</label>
     <textarea id="bio" rows="3" maxlength="160" placeholder="A short line about you." style="font-family:var(--font);font-size:14px"></textarea>
@@ -462,6 +463,7 @@ async function init(){
   var displayName = profile.username || user.email.split('@')[0];
   document.getElementById('displayName').textContent = displayName;
   document.getElementById('username').value = profile.username || '';
+  if (profile.username){ var pl = document.getElementById('pubLink'); pl.href = 'u.html?name=' + encodeURIComponent(profile.username); pl.style.display = 'inline-block'; }
   document.getElementById('bio').value = profile.bio || '';
   document.getElementById('bioCount').textContent = (profile.bio || '').length;
 
@@ -471,9 +473,9 @@ async function init(){
     setAvatar(null, (displayName[0] || '?').toUpperCase());
   }
 
-  if (profile.plan === 'pro' || profile.plan === 'ultra' || profile.plan === 'studio'){
+  if (profile.plan === 'pro'){
     var pill = document.getElementById('planPill');
-    pill.textContent = profile.plan === 'pro' ? 'Pro' : 'Ultra';
+    pill.textContent = 'Pro';
     pill.classList.remove('free');
   }
 

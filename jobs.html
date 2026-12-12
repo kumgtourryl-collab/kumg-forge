@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Jobs — KUMG</title>
+<script>(function(){if(localStorage.getItem('kumg_theme')==='light')document.documentElement.setAttribute('data-theme','light')})();</script>
+<link rel="stylesheet" href="css/style.css">
+<style>
+ .wrap{max-width:720px;margin:0 auto;padding:16px 16px 60px}
+ h1{font-size:22px;margin:6px 0 4px}.muted{color:var(--muted);font-size:12.5px}
+ input,textarea,select{width:100%;box-sizing:border-box;margin:5px 0}textarea{min-height:100px}
+ .job{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+ .job b{font-size:15px;word-break:break-word}.job p{margin:6px 0;line-height:1.5;word-break:break-word;white-space:pre-wrap}
+ .tag{font-size:11px;font-weight:800;color:var(--green);border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin-right:6px}
+ .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row>*{flex:1 1 110px;text-align:center;padding:9px 12px;font-size:13px}
+ #form{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+ .warn{font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <a href="index.html" class="muted">← Projects</a>
+ <h1>Jobs</h1>
+ <p class="muted">Find people to build your site, shop or code — or find work. Chat happens on WhatsApp.</p>
+ <div class="warn">Stay safe: never pay in advance to a stranger, meet or agree in writing on WhatsApp, and report anything suspicious. KUMG does not hold money between you.</div>
+ <div class="row"><select id="cat" style="flex:1 1 140px"><option value="">All categories</option></select><input id="q" placeholder="Search" type="search" style="flex:2 1 140px"><button id="newJ" type="button" style="flex:1 1 110px">+ Post a job</button></div>
+ <div id="form">
+  <input id="t" placeholder="Job title (e.g. Need a website for my salon)" maxlength="80">
+  <textarea id="b" placeholder="What do you need? Timeline, details…" maxlength="1200"></textarea>
+  <select id="c"></select>
+  <input id="bud" placeholder="Budget (e.g. $50 or Negotiable)" maxlength="40">
+  <input id="wa" placeholder="Your WhatsApp with country code (shown to signed-in users)" inputmode="tel" maxlength="20">
+  <button id="post" type="button" style="width:100%;margin-top:6px">Post job</button>
+ </div>
+ <div id="list"></div>
+ <p class="muted" id="empty" style="display:none">No jobs yet. Post the first one.</p>
+ <a class="btn btn-ghost" href="invoice.html" style="display:block;text-align:center;margin-top:16px">Make an invoice</a>
+</div>
+<div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)},tm,CATS=['Websites','Code','Design','Writing','Shop help','Other'];
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2400)}
+function mk(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+CATS.forEach(function(c){['cat','c'].forEach(function(id){var o=mk('option',null,c);o.value=c;$(id).appendChild(o)})});
+function ago(d){var s=(Date.now()-new Date(d))/1000;return s<3600?Math.max(1,Math.round(s/60))+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago'}
+async function load(){
+ var s=await db.auth.getSession();if(!s.data.session){location.href='auth.html';return}
+ var r=await db.rpc('list_jobs',{p_q:$('q').value.trim()||null,p_cat:$('cat').value||null,p_limit:40}),L=$('list');L.textContent='';
+ if(r.error){toast(r.error.message);return}
+ var d=r.data||[];$('empty').style.display=d.length?'none':'block';
+ d.forEach(function(j){
+  var w=String(j.whatsapp).replace(/\D/g,''),e=mk('div','job');
+  var h=mk('div');h.appendChild(mk('span','tag',j.category));if(j.budget)h.appendChild(mk('span','tag',j.budget));h.appendChild(mk('span','muted',ago(j.created_at)));e.appendChild(h);
+  e.appendChild(mk('b',null,j.title));e.appendChild(mk('p',null,j.body));
+  var r2=mk('div','row');
+  if(!j.mine){var a=mk('a','btn','Chat on WhatsApp');a.href='https://wa.me/'+w+'?text='+encodeURIComponent('Hi, I saw your job "'+j.title+'" on KUMG.');a.target='_blank';a.rel='noopener';r2.appendChild(a);
+   var rp=mk('button','btn-ghost','Report');rp.type='button';rp.onclick=async function(){var x=await db.rpc('report_job',{p_id:j.id,p_reason:'reported'});toast(x.error?x.error.message:'Thanks, we will look at it')};r2.appendChild(rp)}
+  var rm=mk('button','btn-ghost',j.mine?'Remove my job':'Remove (owner)');rm.type='button';rm.style.display=j.mine?'':'none';
+  rm.onclick=async function(){var x=await db.rpc('remove_job',{p_id:j.id});if(x.error){toast(x.error.message);return}toast('Removed');load()};r2.appendChild(rm);
+  if(!j.mine)db.rpc('is_admin').then(function(a){if(a.data===true)rm.style.display=''});
+  e.appendChild(r2);L.appendChild(e)});
+}
+$('newJ').onclick=function(){var f=$('form');f.style.display=f.style.display==='block'?'none':'block'};
+$('post').onclick=async function(){
+ var b=$('post');b.disabled=true;
+ var x=await db.rpc('post_job',{p_title:$('t').value,p_body:$('b').value,p_category:$('c').value,p_budget:$('bud').value,p_whatsapp:$('wa').value});
+ b.disabled=false;if(x.error){toast(x.error.message);return}
+ toast('Job posted');$('form').style.display='none';['t','b','bud'].forEach(function(i){$(i).value=''});load();
+};
+$('cat').onchange=load;$('q').addEventListener('input',function(){clearTimeout(tm);tm=setTimeout(load,300)});
+load();
+</script>
+</body>
+</html>

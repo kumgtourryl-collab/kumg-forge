@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Learn — KUMG</title>
+<script>(function(){if(localStorage.getItem('kumg_theme')==='light')document.documentElement.setAttribute('data-theme','light')})();</script>
+<link rel="stylesheet" href="css/style.css">
+<style>
+ .wrap{max-width:720px;margin:0 auto;padding:16px 16px 60px}
+ h1{font-size:22px;margin:6px 0 4px}h2{font-size:16px;margin:18px 0 6px}
+ .muted{color:var(--muted);font-size:12.5px}
+ .c{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:8px 0;color:var(--mint)}
+ .c b{font-size:15px}.c small{display:block;color:var(--muted);font-weight:500;margin-top:3px}
+ .bar{height:6px;background:var(--line);border-radius:9px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+ .ls{display:flex;gap:10px;align-items:center}.ls .n{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;flex-shrink:0}
+ .ls.done .n{background:var(--green);color:#04140C;border-color:var(--green)}
+ pre{background:#0A0A0A;color:#E8F5EE;border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre}
+ .ch{border-left:3px solid var(--green);padding:6px 12px;margin:12px 0;background:var(--card);border-radius:0 10px 10px 0}
+ .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.row>*{flex:1 1 150px;text-align:center}
+ p{line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <a href="#" id="back" class="muted">← Projects</a>
+ <h1 id="h">Learn</h1>
+ <p class="muted" id="sub">Short lessons. Practice in KUMG Run. Free.</p>
+ <div id="v"></div>
+</div>
+<div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)},done={},C=null,L=null;
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2200)}
+function mk(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var COURSES=[
+{id:'python',lang:'python',name:'Python for beginners',desc:'The friendliest first language',lessons:[
+ ['Say hello','print() shows text on the screen. Text goes inside quotes.','print("Hello, Zimbabwe!")\nprint("I am learning Python")','Change the text to your name and add a second print line.'],
+ ['Variables','A variable stores a value so you can use it again.','name = "Tendai"\nage = 20\nprint(name, "is", age)\nprint(age + 5)','Make variables for your name and your favourite number, then print them.'],
+ ['If and loops','if makes a decision. for repeats something. Indent with 4 spaces.','score = 65\nif score >= 50:\n    print("Pass")\nelse:\n    print("Try again")\n\nfor i in range(1, 6):\n    print(i)','Print the numbers 1 to 10, but only the even ones.'],
+ ['Functions and lists','A function is a named block you can reuse. A list holds many values.','def greet(n):\n    return "Hello, " + n\n\nfriends = ["Ada", "Linus", "Grace"]\nfor f in friends:\n    print(greet(f))','Write a function that takes a price and returns the price plus 15% tax.']]},
+{id:'javascript',lang:'javascript',name:'JavaScript basics',desc:'The language of the web',lessons:[
+ ['console.log','console.log shows output. Statements end with a semicolon.','console.log("Hello, Africa!");','Log your name and your town on two lines.'],
+ ['let and const','let can change later. const cannot.','const shop = "Mai Tendai Store";\nlet items = 3;\nitems = items + 2;\nconsole.log(shop, items);','Create a const for a price and a let for a quantity, then log the total.'],
+ ['Conditions and loops','if decides. for repeats.','let temp = 31;\nif (temp > 30) { console.log("Hot"); } else { console.log("Nice"); }\nfor (let i = 1; i <= 5; i++) { console.log(i * 2); }','Log the 5 times table up to 12.'],
+ ['Functions and arrays','Functions are reusable. Arrays hold lists.','function total(prices) {\n  let t = 0;\n  for (const p of prices) t += p;\n  return t;\n}\nconsole.log(total([5, 10, 2.5]));','Write a function that returns the biggest number in an array.']]},
+{id:'web',lang:null,name:'Build a website',desc:'HTML and CSS from zero',lessons:[
+ ['HTML is the skeleton','HTML uses tags. <h1> is a heading, <p> a paragraph.','<h1>My Shop</h1>\n<p>Fresh bread every morning.</p>','Open Build a site, pick a template and read what the page is made of.'],
+ ['CSS is the style','CSS changes colours, sizes and layout.','h1 { color: green; }\np { font-size: 18px; }','Change the heading colour and the page background in the editor.'],
+ ['Links and images','<a> makes links. <img> shows pictures.','<a href="https://wa.me/263771234567">Order on WhatsApp</a>','Add a WhatsApp link with your own number to your page.'],
+ ['Publish it','Publishing gives your site a real link anyone can open.','your-name.kumg.app','Publish your site and send the link to one friend.']]}
+];
+function prog(c){var n=0;c.lessons.forEach(function(_,i){if(done[c.id+'-'+(i+1)])n++});return n}
+function home(){
+ $('h').textContent='Learn';$('sub').textContent='Short lessons. Practice in KUMG Run. Free.';C=L=null;var v=$('v');v.textContent='';
+ COURSES.forEach(function(c){var b=mk('button','c');b.type='button';var n=prog(c);
+  b.appendChild(mk('b',null,c.name));b.appendChild(mk('small',null,c.desc+' · '+n+'/'+c.lessons.length+' done'));
+  var br=mk('div','bar'),i=mk('i');i.style.width=(n/c.lessons.length*100)+'%';br.appendChild(i);b.appendChild(br);b.onclick=function(){course(c)};v.appendChild(b)});
+ var t=Object.keys(done).length;if(t)v.appendChild(mk('p','muted','You have finished '+t+' lesson'+(t>1?'s':'')+'. Keep going!'));
+}
+function course(c){
+ C=c;L=null;$('h').textContent=c.name;$('sub').textContent=c.desc;var v=$('v');v.textContent='';
+ c.lessons.forEach(function(l,i){var b=mk('button','c ls'+(done[c.id+'-'+(i+1)]?' done':''));b.type='button';b.appendChild(mk('span','n',done[c.id+'-'+(i+1)]?'✓':String(i+1)));b.appendChild(mk('b',null,l[0]));b.onclick=function(){lesson(c,i)};v.appendChild(b)});
+}
+function lesson(c,i){
+ L=i;var l=c.lessons[i],id=c.id+'-'+(i+1);$('h').textContent=l[0];$('sub').textContent=c.name+' · lesson '+(i+1)+' of '+c.lessons.length;
+ var v=$('v');v.textContent='';v.appendChild(mk('p',null,l[1]));var p=mk('pre',null,l[2]);p.setAttribute('data-no-i18n','');v.appendChild(p);
+ var ch=mk('div','ch');ch.appendChild(mk('b',null,'Your challenge'));ch.appendChild(mk('p',null,l[3]));v.appendChild(ch);
+ var r=mk('div','row');
+ var pr=mk('button',null,c.lang?'Practice in KUMG Run':'Open Build a site');pr.type='button';pr.onclick=function(){practice(c,l)};r.appendChild(pr);
+ var ai=mk('a','btn btn-ghost','Ask KUMG AI');ai.href='ai.html';r.appendChild(ai);v.appendChild(r);
+ var dn=mk('button',done[id]?'btn-ghost':null,done[id]?'Completed ✓':'Mark as done');dn.type='button';dn.style.marginTop='10px';dn.style.width='100%';
+ dn.onclick=async function(){if(done[id])return;var s=await db.auth.getSession();if(!s.data.session){location.href='auth.html';return}
+  var x=await db.rpc('mark_lesson',{p_lesson:id});if(x.error){toast(x.error.message);return}done[id]=1;toast('Well done!');
+  if(i+1<c.lessons.length)lesson(c,i+1);else course(c)};
+ v.appendChild(dn);window.scrollTo(0,0);
+}
+async function practice(c,l){
+ if(!c.lang){location.href='build.html';return}
+ var s=await db.auth.getSession();if(!s.data.session){location.href='auth.html';return}
+ var r=await db.from('projects').insert({owner:s.data.session.user.id,name:c.name.split(' ')[0]+' · '+l[0],language:c.lang,code:(c.lang==='python'?'# ':'// ')+'Challenge: '+l[3]+'\n\n'+l[2]+'\n',html:'',css:'',js:''}).select('id').single();
+ if(r.error){toast(r.error.message);return}location.href='code.html?id='+r.data.id;
+}
+$('back').onclick=function(e){e.preventDefault();if(L!=null)course(C);else if(C)home();else location.href='index.html'};
+(async function(){var s=await db.auth.getSession();if(s.data.session){var r=await db.from('learn_progress').select('lesson');(r.data||[]).forEach(function(x){done[x.lesson]=1})}home()})();
+</script>
+</body>
+</html>

@@ -24,7 +24,16 @@ const RUNNER_HOST = process.env.RUNNER_HOST || ''; // only for RapidAPI
 const LANGS = {
   java:  { match: /^java\b/i,         name: 'Java' },
   swift: { match: /^swift\b/i,        name: 'Swift' },
-  vb:    { match: /^visual basic/i,   name: 'Visual Basic' }
+  vb:    { match: /^visual basic/i,   name: 'Visual Basic' },
+  c:     { match: /^c \(/i,           name: 'C' },
+  cpp:   { match: /^c\+\+ \(/i,       name: 'C++' },
+  csharp:{ match: /^c# \(/i,          name: 'C#' },
+  go:    { match: /^go \(/i,          name: 'Go' },
+  rust:  { match: /^rust \(/i,        name: 'Rust' },
+  php:   { match: /^php \(/i,         name: 'PHP' },
+  ruby:  { match: /^ruby \(/i,        name: 'Ruby' },
+  kotlin:{ match: /^kotlin \(/i,      name: 'Kotlin' },
+  typescript:{ match: /^typescript \(/i, name: 'TypeScript' }
 };
 
 const OUT_CAP = 20000; // characters of output sent back

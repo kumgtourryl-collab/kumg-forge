@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Invoice — KUMG</title>
+<script>(function(){if(localStorage.getItem('kumg_theme')==='light')document.documentElement.setAttribute('data-theme','light')})();</script>
+<link rel="stylesheet" href="css/style.css">
+<style>
+ .wrap{max-width:720px;margin:0 auto;padding:16px 16px 60px}h1{font-size:22px;margin:6px 0 4px}.muted{color:var(--muted);font-size:12.5px}
+ input{width:100%;box-sizing:border-box;margin:5px 0}.it{display:grid;grid-template-columns:1fr 64px 90px;gap:6px}
+ .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1 1 130px;text-align:center}
+ #out{display:none;background:#fff;color:#10231a;border-radius:12px;padding:18px;margin-top:14px}#out table{width:100%;border-collapse:collapse}#out td,#out th{padding:6px 4px;border-bottom:1px solid #e3ece7;text-align:left;font-size:14px}#out td:nth-child(n+2),#out th:nth-child(n+2){text-align:right}
+ @media print{body *{visibility:hidden}#out,#out *{visibility:visible}#out{position:absolute;left:0;top:0;width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <a href="jobs.html" class="muted">← Jobs</a>
+ <h1>Invoice maker</h1>
+ <p class="muted">Nothing is saved or sent to KUMG. Make it, then share or print.</p>
+ <input id="me" placeholder="Your name / business" maxlength="60">
+ <input id="to" placeholder="Bill to (customer name)" maxlength="60">
+ <input id="cur" placeholder="Currency (e.g. USD)" value="USD" maxlength="6">
+ <div id="items"></div>
+ <div class="row"><button id="add" class="btn-ghost" type="button">+ Add item</button><button id="mk" type="button">Make invoice</button></div>
+ <div id="out"></div>
+ <div class="row" id="share" style="display:none"><button id="wa" type="button">Share on WhatsApp</button><button id="pr" class="btn-ghost" type="button">Print / PDF</button></div>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)},txt='';
+function mk(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function addRow(){var r=mk('div','it');[['Item','text',''],['Qty','number','1'],['Price','number','']].forEach(function(f){var i=mk('input');i.placeholder=f[0];i.type=f[1];i.value=f[2];if(f[1]==='number')i.inputMode='decimal';r.appendChild(i)});$('items').appendChild(r)}
+addRow();$('add').onclick=addRow;
+$('mk').onclick=function(){
+ var rows=[].map.call($('items').children,function(r){var i=r.children;return{n:i[0].value.trim(),q:+i[1].value||0,p:+i[2].value||0}}).filter(function(x){return x.n&&x.q>0});
+ if(!rows.length){alert('Add at least one item');return}
+ var cur=$('cur').value.trim()||'USD',tot=0,no='INV-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+Math.floor(Math.random()*900+100);
+ var o=$('out');o.textContent='';o.style.display='block';
+ o.appendChild(mk('h2',null,'Invoice '+no));o.appendChild(mk('div',null,'From: '+($('me').value||'—')));o.appendChild(mk('div',null,'To: '+($('to').value||'—')));o.appendChild(mk('div',null,'Date: '+new Date().toLocaleDateString()));
+ var t=mk('table'),h=mk('tr');['Item','Qty','Amount'].forEach(function(x){h.appendChild(mk('th',null,x))});t.appendChild(h);
+ txt='Invoice '+no+'\nFrom: '+($('me').value||'—')+'\nTo: '+($('to').value||'—')+'\n\n';
+ rows.forEach(function(x){var a=x.q*x.p;tot+=a;var r=mk('tr');r.appendChild(mk('td',null,x.n));r.appendChild(mk('td',null,String(x.q)));r.appendChild(mk('td',null,a.toFixed(2)));t.appendChild(r);txt+=x.n+' x'+x.q+' = '+a.toFixed(2)+'\n'});
+ var f=mk('tr');f.appendChild(mk('th',null,'Total ('+cur+')'));f.appendChild(mk('th',null,''));f.appendChild(mk('th',null,tot.toFixed(2)));t.appendChild(f);o.appendChild(t);
+ txt+='\nTOTAL '+cur+' '+tot.toFixed(2);$('share').style.display='flex';o.scrollIntoView({behavior:'smooth'});
+};
+$('wa').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')};
+$('pr').onclick=function(){window.print()};
+</script>
+</body>
+</html>

@@ -176,7 +176,7 @@
   window.kumgStopSpeak = stopSpeaking;
 
   // voice chat overlay
-    var css = '.vc{position:fixed;inset:0;z-index:300;background:rgba(5,10,8,.96);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;color:#E8F5EE}'
+    var css = '.vc{position:fixed;inset:0;overflow-y:auto;z-index:300;background:rgba(5,10,8,.96);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;color:#E8F5EE}'
     + '.vc.show{display:flex}.vc .orb{width:140px;height:140px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#2fd68a,#1F9D62 60%,#0B3D2E);box-shadow:0 0 0 0 rgba(31,157,98,.5);cursor:pointer;display:grid;place-items:center}'
     + '.vc .orb svg{width:54px;height:54px;stroke:#04140C;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
     + '.vc.listening .orb{animation:vcp 1.4s infinite}.vc.speaking .orb{animation:vcs .8s infinite alternate}.vc.thinking .orb{opacity:.6}'

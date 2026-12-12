@@ -10,6 +10,15 @@ var CODE_LANGS = {
   java:       { name: 'Java',          ext: 'java' },
   swift:      { name: 'Swift',         ext: 'swift' },
   vb:         { name: 'Visual Basic',  ext: 'vb' },
+  c:          { name: 'C',             ext: 'c' },
+  cpp:        { name: 'C++',           ext: 'cpp' },
+  csharp:     { name: 'C#',            ext: 'cs' },
+  go:         { name: 'Go',            ext: 'go' },
+  rust:       { name: 'Rust',          ext: 'rs' },
+  php:        { name: 'PHP',           ext: 'php' },
+  ruby:       { name: 'Ruby',          ext: 'rb' },
+  kotlin:     { name: 'Kotlin',        ext: 'kt' },
+  typescript: { name: 'TypeScript',    ext: 'ts' },
   jupyter:    { name: 'Jupyter',       ext: 'ipynb' }
 };
 
@@ -19,6 +28,15 @@ var CODE_STARTERS = {
   java: 'public class Main {\n    public static void main(String[] args) {\n        String[] names = {"Ada", "Linus"};\n        for (String name : names) {\n            System.out.println("Hello, " + name + "!");\n        }\n    }\n}\n',
   swift: 'func greet(_ name: String) -> String {\n    return "Hello, \\(name)!"\n}\n\nfor name in ["Ada", "Linus"] {\n    print(greet(name))\n}\n',
   vb: 'Module Program\n    Sub Main()\n        Dim names() As String = {"Ada", "Linus"}\n        For Each name As String In names\n            Console.WriteLine("Hello, " & name & "!")\n        Next\n    End Sub\nEnd Module\n',
+  c: '#include <stdio.h>\n\nint main(void) {\n    const char *names[] = {"Ada", "Linus"};\n    for (int i = 0; i < 2; i++) {\n        printf("Hello, %s!\\n", names[i]);\n    }\n    return 0;\n}\n',
+  cpp: '#include <iostream>\n#include <string>\n\nint main() {\n    for (std::string n : {"Ada", "Linus"}) {\n        std::cout << "Hello, " << n << "!" << std::endl;\n    }\n    return 0;\n}\n',
+  csharp: 'using System;\n\nclass Program {\n    static void Main() {\n        foreach (var n in new[] { "Ada", "Linus" }) {\n            Console.WriteLine($"Hello, {n}!");\n        }\n    }\n}\n',
+  go: 'package main\n\nimport "fmt"\n\nfunc main() {\n    for _, n := range []string{"Ada", "Linus"} {\n        fmt.Printf("Hello, %s!\\n", n)\n    }\n}\n',
+  rust: 'fn main() {\n    for n in ["Ada", "Linus"] {\n        println!("Hello, {}!", n);\n    }\n}\n',
+  php: '<?php\nforeach (["Ada", "Linus"] as $n) {\n    echo "Hello, $n!\\n";\n}\n',
+  ruby: '["Ada", "Linus"].each do |n|\n  puts "Hello, #{n}!"\nend\n',
+  kotlin: 'fun main() {\n    for (n in listOf("Ada", "Linus")) {\n        println("Hello, $n!")\n    }\n}\n',
+  typescript: 'const names: string[] = ["Ada", "Linus"];\nfor (const n of names) {\n  console.log(`Hello, ${n}!`);\n}\n',
   jupyter: '# %% [markdown]\n# # My notebook\n# Each "# %%" line starts a new cell.\n\n# %%\ntotal = sum(range(1, 11))\nprint(total)\n\n# %%\nsquares = [n * n for n in range(5)]\nsquares\n'
 };
 

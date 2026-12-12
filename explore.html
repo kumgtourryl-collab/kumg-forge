@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Explore — KUMG</title>
+<script>(function(){if(localStorage.getItem('kumg_theme')==='light')document.documentElement.setAttribute('data-theme','light')})();</script>
+<link rel="stylesheet" href="css/style.css">
+<style>
+ .wrap{max-width:720px;margin:0 auto;padding:16px 16px 40px}
+ h1{font-size:22px;margin:6px 0 4px}h2{font-size:15px;margin:24px 0 8px}
+ .muted{color:var(--muted);font-size:12.5px}
+ input{width:100%;box-sizing:border-box;margin:10px 0}
+ .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--mint);text-decoration:none}
+ .card b{display:block;font-size:14.5px;word-break:break-word}.card span{font-size:11.5px;color:var(--muted);word-break:break-all}
+ .my{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+ .my b{font-size:14px}.my button{padding:8px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <a href="index.html" class="muted">← Projects</a>
+ <h1>Explore</h1>
+ <p class="muted">Sites built with KUMG by people like you.</p>
+ <input id="q" placeholder="Search sites" maxlength="40" type="search">
+ <div class="grid" id="list"></div>
+ <p class="muted" id="empty" style="display:none">No sites listed yet. Be the first — publish a site and list it below.</p>
+ <div id="mine" style="display:none"><h2>Your published sites</h2><div id="mylist"></div>
+  <p class="muted">Listing is optional and off by default. You can remove your site any time.</p></div>
+ <a class="btn" href="invite.html" style="display:block;text-align:center;margin-top:22px">Invite friends to KUMG</a>
+</div>
+<div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)},tm;
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2200)}
+function mk(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+async function load(){
+ var q=$('q').value.trim()||null,r=await db.rpc('explore_sites',{p_q:q,p_limit:40}),L=$('list');L.textContent='';
+ var d=r.data||[];$('empty').style.display=d.length?'none':'block';
+ d.forEach(function(s){
+  if(!/^[a-z0-9-]{1,40}$/.test(s.subdomain))return;
+  var a=mk('a','card');a.href='https://'+s.subdomain+'.kumg.app';a.target='_blank';a.rel='noopener';
+  a.appendChild(mk('b',null,s.name||s.subdomain));a.appendChild(mk('span',null,s.subdomain+'.kumg.app'));L.appendChild(a)});
+}
+async function mine(){
+ var s=await db.auth.getSession();if(!s.data.session)return;
+ var r=await db.from('projects').select('id,name,subdomain,listed,is_published').eq('owner',s.data.session.user.id).eq('is_published',true);
+ var d=r.data||[];if(!d.length)return;$('mine').style.display='block';var L=$('mylist');L.textContent='';
+ d.forEach(function(p){
+  var row=mk('div','my'),b=mk('b',null,p.name||p.subdomain),btn=mk('button',p.listed?'btn-ghost':'',p.listed?'Unlist':'List it');btn.type='button';
+  btn.onclick=async function(){btn.disabled=true;var x=await db.rpc('set_site_listed',{p_id:p.id,p_on:!p.listed});if(x.error){toast(x.error.message);btn.disabled=false;return}p.listed=!p.listed;btn.textContent=p.listed?'Unlist':'List it';btn.className=p.listed?'btn-ghost':'';btn.disabled=false;toast(p.listed?'Listed on Explore':'Removed');load()};
+  row.appendChild(b);row.appendChild(btn);L.appendChild(row)});
+}
+$('q').addEventListener('input',function(){clearTimeout(tm);tm=setTimeout(load,300)});
+load();mine();
+</script>
+</body>
+</html>

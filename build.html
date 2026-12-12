@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Build a site — KUMG</title>
+<script>(function(){if(localStorage.getItem('kumg_theme')==='light')document.documentElement.setAttribute('data-theme','light')})();</script>
+<link rel="stylesheet" href="css/style.css">
+<style>
+ .wrap{max-width:720px;margin:0 auto;padding:16px 16px 90px}
+ h1{font-size:22px;margin:6px 0 4px}h2{font-size:15px;margin:22px 0 8px}
+ .muted{color:var(--muted);font-size:12.5px}
+ .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .tp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:left;color:var(--mint);font-weight:700;font-size:14px}
+ .tp small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;margin-top:3px}
+ .tp.on{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
+ input,textarea{width:100%;box-sizing:border-box;margin:5px 0}
+ textarea{min-height:84px}
+ .row{display:flex;gap:8px}.row>*{flex:1}
+ iframe{width:100%;height:56vh;border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:10px}
+ #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#0A0A0A;border-top:1px solid var(--line);display:none;gap:8px}
+ #bar.show{display:flex}#bar button{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <a href="index.html" class="muted">← Projects</a>
+ <h1>Build a site</h1>
+ <p class="muted">Pick a template, or describe your site in one sentence and KUMG AI builds it.</p>
+
+ <h2>1 · Templates</h2>
+ <div class="grid" id="tps"></div>
+ <input id="name" placeholder="Name (e.g. Tendai's Salon)" maxlength="60">
+ <input id="tag" placeholder="One line about you" maxlength="120">
+ <input id="wa" placeholder="WhatsApp number with country code (optional)" inputmode="tel" maxlength="20">
+ <div class="row"><label class="muted">Colour <input type="color" id="col" value="#1F9D62" style="height:40px;padding:2px"></label>
+ <button id="mk" type="button">Preview template</button></div>
+
+ <h2>2 · Or let AI build it</h2>
+ <textarea id="ask" maxlength="600" placeholder="e.g. A landing page for my Harare bakery selling wedding cakes, with prices and a WhatsApp order button"></textarea>
+ <button id="gen" type="button" style="width:100%">Build with KUMG AI</button>
+ <p class="muted" id="msg"></p>
+ <iframe id="pv" sandbox title="Preview" style="display:none" data-no-i18n></iframe>
+</div>
+<div id="bar"><button id="redo" class="btn-ghost" type="button">Change</button><button id="use" type="button">Use this site</button></div>
+<div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script>
+var API='https://kumg-forge.onrender.com',cur='',kind='business',$=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2400)}
+var KINDS={business:['Business','Services, hours, contact'],portfolio:['Portfolio','Work, about, contact'],bio:['Link in bio','Name and buttons'],restaurant:['Restaurant','Menu, hours, order'],event:['Event','Date, place, RSVP'],product:['Product launch','Hero, features, buy']};
+var SECT={
+ business:[['Our services','Quality work, fair prices, friendly service.'],['Why choose us','Trusted by customers who come back again and again.'],['Opening hours','Mon–Sat · 8:00 – 17:00']],
+ portfolio:[['About me','I design and build things people enjoy using.'],['Selected work','Project one · Project two · Project three'],['Get in touch','Tell me about your idea.']],
+ bio:[['Links','Tap a button below.']],
+ restaurant:[['Today’s menu','Sadza & stew · Grilled chicken · Fresh salad'],['Opening hours','Every day · 10:00 – 21:00'],['Order','Order on WhatsApp for pickup or delivery.']],
+ event:[['When','Saturday · 6:00 PM'],['Where','Your venue, your town'],['RSVP','Tap the button to say you are coming.']],
+ product:[['Fast','Built for speed and simplicity.'],['Simple','No learning curve. Just start.'],['Affordable','Pricing that makes sense.']]};
+function tpl(k,o){
+ var c=/^#[0-9a-f]{6}$/i.test(o.col)?o.col:'#1F9D62',wa=String(o.wa||'').replace(/\D/g,'').slice(0,15);
+ var btn=wa?'<a class="b" href="https://wa.me/'+wa+'">Chat on WhatsApp</a>':'';
+ var links=k==='bio'?'<a class="b" href="#">My website</a><a class="b" href="#">Instagram</a><a class="b" href="#">YouTube</a>':'';
+ var sec=SECT[k].map(function(s){return'<section><h2>'+esc(s[0])+'</h2><p>'+esc(s[1])+'</p></section>'}).join('');
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(o.name)+'</title><style>'
+ +'*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;color:#10231a;background:#fff}header{background:'+c+';color:#fff;padding:56px 20px;text-align:center}'
+ +'h1{margin:0 0 8px;font-size:32px}header p{margin:0 auto 18px;max-width:520px;opacity:.95}section{max-width:640px;margin:0 auto;padding:22px 20px;border-bottom:1px solid #e6eee9}'
+ +'h2{margin:0 0 6px;color:'+c+'}.b{display:block;max-width:340px;margin:10px auto;padding:13px 18px;border-radius:12px;background:#fff;color:'+c+';font-weight:700;text-align:center;text-decoration:none;border:2px solid '+c+'}header .b{background:#fff}'
+ +'footer{text-align:center;color:#6b7c74;padding:22px;font-size:13px}</style></head><body><header><h1>'+esc(o.name||'My site')+'</h1><p>'+esc(o.tag||'Welcome — glad you are here.')+'</p>'+btn+links+'</header>'+sec+'<footer>© '+new Date().getFullYear()+' '+esc(o.name||'')+'</footer></body></html>';
+}
+Object.keys(KINDS).forEach(function(k){var b=document.createElement('button');b.type='button';b.className='tp'+(k===kind?' on':'');b.innerHTML=esc(KINDS[k][0])+'<small>'+esc(KINDS[k][1])+'</small>';b.onclick=function(){kind=k;[].forEach.call(document.querySelectorAll('.tp'),function(x){x.classList.remove('on')});b.classList.add('on')};$('tps').appendChild(b)});
+function show(h){cur=h;$('pv').style.display='block';$('pv').srcdoc=h;$('bar').classList.add('show');$('pv').scrollIntoView({behavior:'smooth'})}
+$('mk').onclick=function(){show(tpl(kind,{name:$('name').value.trim()||'My site',tag:$('tag').value.trim(),wa:$('wa').value,col:$('col').value}))};
+$('redo').onclick=function(){$('bar').classList.remove('show');window.scrollTo({top:0,behavior:'smooth'})};
+$('gen').onclick=async function(){
+ var q=$('ask').value.trim();if(q.length<8){toast('Describe your site a little more');return}
+ var s=await db.auth.getSession();if(!s.data.session){location.href='auth.html';return}
+ $('gen').disabled=true;$('msg').textContent='KUMG AI is building your site… about 20 seconds.';
+ try{
+  var p='Build ONE complete mobile-friendly website as a single HTML file with inline CSS only (no JavaScript, no external files, no images from other sites). Use a modern clean design, good colours, big readable text and clear sections. Site request: '+q+'\n\nReply with ONLY the HTML code starting with <!doctype html>. No explanation.';
+  var r=await fetch(API+'/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.data.session.access_token},body:JSON.stringify({messages:[{role:'user',content:p}],projectContext:{html:'',css:'',js:'',shops:[]}})});
+  var j=await r.json();
+  if(!r.ok||!j.reply){$('msg').textContent=j.error||'AI could not build it. Try again.';return}
+  var h=String(j.reply).replace(/^[\s\S]*?```(?:html)?\s*\n/i,'').replace(/```[\s\S]*$/,'');
+  var i=h.search(/<!doctype html|<html/i);if(i<0){$('msg').textContent='AI did not return a page. Try again with more detail.';return}
+  h=h.slice(i).replace(/<script[\s\S]*?<\/script>/gi,'');
+  $('msg').textContent='';show(h);
+ }catch(e){$('msg').textContent='Network problem. Try again.'}finally{$('gen').disabled=false}
+};
+$('use').onclick=async function(){
+ var s=await db.auth.getSession();if(!s.data.session){location.href='auth.html';return}
+ $('use').disabled=true;
+ var m=cur.match(/<title>([^<]{1,60})/i),nm=(m&&m[1])||$('name').value.trim()||'My site';
+ var r=await db.from('projects').insert({owner:s.data.session.user.id,name:nm.replace(/&amp;/g,'&').slice(0,60),html:cur,css:'',js:''}).select('id').single();
+ if(r.error){toast(r.error.message);$('use').disabled=false;return}
+ location.href='editor.html?id='+r.data.id;
+};
+</script>
+</body>
+</html>

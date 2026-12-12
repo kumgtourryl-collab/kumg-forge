@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Shared code — KUMG</title>
+<script>(function(){if(localStorage.getItem('kumg_theme')==='light')document.documentElement.setAttribute('data-theme','light')})();</script>
+<link rel="stylesheet" href="css/style.css">
+<style>
+ .wrap{max-width:720px;margin:0 auto;padding:16px}
+ h1{font-size:20px;margin:6px 0 4px}
+ .tag{display:inline-block;font-size:11px;font-weight:800;color:var(--green);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+ pre{background:#0A0A0A;color:#E8F5EE;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;max-height:65vh;margin:14px 0;white-space:pre}
+ .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px;text-align:center}
+ .muted{color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <a href="index.html" class="muted">← KUMG Forge</a>
+ <h1 id="t">Loading…</h1>
+ <span class="tag" id="lang" style="display:none"></span>
+ <pre id="code" data-no-i18n></pre>
+ <div class="row">
+  <button id="copy" type="button">Copy code</button>
+  <button id="open" type="button" class="btn-ghost">Open in KUMG Run</button>
+ </div>
+ <p class="muted" style="margin-top:14px">Shared from KUMG Run. Run it yourself by opening it in your own account.</p>
+</div>
+<div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/projects.js"></script>
+<script>
+var S=null;
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2200)}
+(async function(){
+  var id=(new URLSearchParams(location.search).get('id')||'').replace(/[^a-z0-9]/gi,'').slice(0,16);
+  var r=id?await db.rpc('get_code_share',{p_id:id}):{data:null};
+  S=r.data&&r.data[0];
+  if(!S){document.getElementById('t').textContent='This code link was not found.';document.getElementById('copy').style.display='none';document.getElementById('open').style.display='none';return}
+  document.title=S.name+' — KUMG';
+  document.getElementById('t').textContent=S.name;
+  var l=document.getElementById('lang');l.textContent=(CODE_LANGS[S.language]||{name:S.language}).name;l.style.display='';
+  document.getElementById('code').textContent=S.code;
+})();
+document.getElementById('copy').onclick=async function(){
+  try{await navigator.clipboard.writeText(S.code);toast('Code copied')}catch(e){var s=getSelection(),g=document.createRange();g.selectNodeContents(document.getElementById('code'));s.removeAllRanges();s.addRange(g);toast('Selected — tap copy')}
+};
+document.getElementById('open').onclick=async function(){
+  var s=await db.auth.getSession();
+  if(!s.data.session){location.href='auth.html';return}
+  var lang=CODE_LANGS[S.language]?S.language:'python';
+  var r=await db.from('projects').insert({owner:s.data.session.user.id,name:S.name,language:lang,code:S.code,html:'',css:'',js:''}).select('id').single();
+  if(r.error){toast('Could not open: '+r.error.message);return}
+  location.href='code.html?id='+r.data.id;
+};
+</script>
+</body>
+</html>

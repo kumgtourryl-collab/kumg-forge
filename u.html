@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Profile — KUMG</title>
+<script>(function(){if(localStorage.getItem('kumg_theme')==='light')document.documentElement.setAttribute('data-theme','light')})();</script>
+<link rel="stylesheet" href="css/style.css">
+<style>
+ .wrap{max-width:600px;margin:0 auto;padding:20px 16px 60px;text-align:center}
+ .av{width:92px;height:92px;border-radius:50%;margin:10px auto;background:linear-gradient(135deg,var(--deep),var(--green));display:grid;place-items:center;font-size:38px;font-weight:800;color:#04140C;overflow:hidden}
+ .av img{width:100%;height:100%;object-fit:cover}
+ h1{font-size:22px;margin:6px 0 2px}.muted{color:var(--muted);font-size:12.5px}
+ .bio{margin:10px auto;max-width:440px;line-height:1.55;word-break:break-word}
+ h2{font-size:14px;text-align:left;margin:22px 0 8px}
+ .c{display:block;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px;margin:8px 0;color:var(--mint);text-decoration:none}
+ .c b{display:block;word-break:break-word}.c span{font-size:12px;color:var(--muted);word-break:break-all}
+ .stats{display:flex;gap:8px;justify-content:center;margin:12px 0}.stats div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:12px;color:var(--muted)}.stats b{display:block;font-size:16px;color:var(--mint)}
+ .row{display:flex;gap:8px;margin-top:16px}.row>*{flex:1;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="av" id="av">?</div>
+ <h1 id="n">Loading…</h1>
+ <div class="muted" id="j"></div>
+ <p class="bio" id="bio"></p>
+ <div class="stats" id="st" style="display:none"></div>
+ <div id="sh"></div><div id="si"></div>
+ <div class="row"><button id="share" type="button" style="display:none">Share profile</button><a class="btn btn-ghost" href="index.html">Join KUMG</a></div>
+</div>
+<div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+<script src="js/share.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)};
+function mk(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function sec(id,title,items,href,sub){
+ if(!items.length)return;var d=$(id);d.appendChild(mk('h2',null,title));
+ items.forEach(function(x){var a=mk('a','c');a.href=href(x);a.target='_blank';a.rel='noopener';a.appendChild(mk('b',null,x.name||'Untitled'));var s=sub(x);if(s)a.appendChild(mk('span',null,s));d.appendChild(a)});
+}
+(async function(){
+ var u=(new URLSearchParams(location.search).get('name')||'').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,30);
+ var r=u?await db.rpc('get_public_profile',{p_username:u}):{data:null},p=r.data;
+ if(!p){$('n').textContent='Profile not found';return}
+ document.title=p.username+' — KUMG';$('n').textContent='@'+p.username;
+ $('j').textContent='Joined '+new Date(p.joined).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+ $('bio').textContent=p.bio||'';
+ var av=$('av');if(p.avatar&&/^https:\/\//.test(p.avatar)){var im=document.createElement('img');im.alt='';im.referrerPolicy='no-referrer';im.src=p.avatar;av.textContent='';av.appendChild(im)}else av.textContent=p.username.charAt(0).toUpperCase();
+ var st=$('st');st.style.display='flex';[['Shops',p.shops.length],['Sites',p.sites.length],['Lessons',p.lessons]].forEach(function(x){var d=mk('div');d.appendChild(mk('b',null,String(x[1])));d.appendChild(document.createTextNode(x[0]));st.appendChild(d)});
+ sec('sh','Shops',p.shops.filter(function(s){return /^[a-z0-9-]{1,60}$/i.test(s.slug)}),function(s){return 'store-public.html?slug='+encodeURIComponent(s.slug)},function(s){return s.tagline||''});
+ sec('si','Sites',p.sites.filter(function(s){return /^[a-z0-9-]{1,40}$/.test(s.sub)}),function(s){return 'https://'+s.sub+'.kumg.app'},function(s){return s.sub+'.kumg.app'});
+ var b=$('share');b.style.display='';b.onclick=function(){var url=location.href.split('#')[0];if(window.kumgShare)kumgShare({url:url,title:'@'+p.username});else navigator.clipboard&&navigator.clipboard.writeText(url)};
+})();
+</script>
+</body>
+</html>

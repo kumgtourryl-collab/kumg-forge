@@ -107,6 +107,18 @@
   .sheet-icon svg{width:17px;height:17px;stroke:#E8F5EE;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .sheet-icon.danger{background:#C43D3D}
   .sheet-icon.danger svg{stroke:#fff}
+  /* phone-fit: composer always reachable */
+  #app{position:fixed;left:0;right:0;top:0;height:var(--vh,100dvh)}
+  .composer-wrap{position:relative;z-index:5}
+  .circle-btn{width:42px;height:42px;touch-action:manipulation}
+  .composer-box textarea{rows:1}
+  @media (max-height:640px){
+    .suggestions{display:none!important}
+    .ai-top{padding:6px 10px}
+    .composer-wrap{padding:4px 10px calc(6px + env(safe-area-inset-bottom))}
+    .composer-box textarea{min-height:36px!important;max-height:64px!important}
+    .mode-pill{padding:4px 9px;font-size:12px}
+  }
 </style>
 </head>
 <body>
@@ -138,7 +150,7 @@
   <div class="composer-wrap">
     <div class="composer-box">
       <div id="attachmentPreview"></div>
-      <textarea id="input" rows="2" placeholder="Ask me anything…"></textarea>
+      <textarea id="input" rows="1" placeholder="Ask me anything…"></textarea>
       <div class="composer-actions">
         <div class="composer-left">
           <button class="mode-pill" data-mode="think" type="button">
@@ -692,6 +704,10 @@ document.getElementById('clearDeleteAll').addEventListener('click', async functi
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
 }
+</script>
+<script>
+(function(){var v=window.visualViewport;function f(){var h=(v?v.height:window.innerHeight);document.documentElement.style.setProperty('--vh',h+'px');window.scrollTo(0,0);var c=document.getElementById('chat');if(c&&document.activeElement&&document.activeElement.id==='input')c.scrollTop=c.scrollHeight}
+f();if(v){v.addEventListener('resize',f);v.addEventListener('scroll',f)}window.addEventListener('resize',f);window.addEventListener('orientationchange',f)})();
 </script>
 </body>
 </html>
